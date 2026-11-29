@@ -4,6 +4,7 @@ using Grimoire.Infrastructure.Board;
 using Grimoire.Infrastructure.Configuration;
 using Grimoire.Infrastructure.Embeddings;
 using Grimoire.Infrastructure.Identity;
+using Grimoire.Infrastructure.Knowledge;
 using Grimoire.Infrastructure.Memory;
 using Grimoire.Infrastructure.Network;
 using Grimoire.Infrastructure.Processes;
@@ -43,6 +44,9 @@ internal static class CliServices
         services.AddSingleton<ISessionRegistry>(sp => new QdrantSessionStore(
             sp.GetRequiredService<IQdrantVectorDb>(),
             options.Qdrant));
+        services.AddSingleton<IKnowledgeStore>(sp => new SqliteKnowledgeStore(
+            KnowledgeDatabasePath.Resolve(options.Knowledge.DatabasePath, configPath),
+            sp.GetRequiredService<IClock>()));
         services.AddSingleton<TomeManifestService>();
         services.AddSingleton<TomePurgeService>();
         services.AddSingleton<HttpClient>(_ => new HttpClient());
