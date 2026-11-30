@@ -10,6 +10,14 @@ this changelog; their content lives in git history.
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-11-30
+
+### Added
+
+- Web dependency security refresh (074): the Next.js advisory batch — 7 GHSAs —
+  plus the `@typescript-eslint` chain patched via `npm audit fix`, and the live
+  deploy running the patched export under the honest 0.10.1 stamp.
+
 ## [0.10.0] — 2026-11-30
 
 ### Added
