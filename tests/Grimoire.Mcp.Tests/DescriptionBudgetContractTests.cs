@@ -14,7 +14,10 @@ public sealed class DescriptionBudgetContractTests
     // 291), taking the measured total from 16170 to 18276 across 22 tools. The ceiling is a tripwire for
     // saturation, not a budget the surface is allowed to grow into silently; at saturation the honest move
     // is a deliberate raise with the arithmetic recorded, not deleting documentation from whichever feature
-    // noticed last. Headroom against the measured 18276: 224 chars.
+    // noticed last. Headroom against the measured 18276: 224 chars. Later that day 071 T2 folded the
+    // promote path into kn_upsert: the reserved-for-promote sentence came out and sourceMemoryId went in,
+    // netting kn_upsert 671 -> 789 and the measured total 18276 -> 18394; headroom against 18500 is 106.
+
     private const int TotalDescriptionCeiling = 18500;
 
     private const int StartupContractCeiling = 2500;

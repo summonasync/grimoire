@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Create or rewrite a knowledge record - the canon store for standing facts; a rewrite bumps the version and keeps the old one readable. nearDuplicates is reserved for the promote-path near-duplicate check (absent today).",
+    "description": "Create or rewrite a knowledge record - the canon store for standing facts; a rewrite bumps the version and keeps the old one readable. sourceMemoryId switches to the promote-path: provenance memory://id is stamped and memory nearDuplicates come back as a warning that never blocks.",
     "destructive": false,
     "idempotent": false,
     "input": {
@@ -20,6 +20,13 @@
           ]
         },
         "source": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceMemoryId": {
           "default": null,
           "type": [
             "string",

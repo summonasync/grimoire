@@ -65,6 +65,7 @@ internal static class KnowledgeSchema
         );
 
         CREATE INDEX IF NOT EXISTS knowledge_records_domain ON knowledge_records(domain);
+        CREATE INDEX IF NOT EXISTS knowledge_records_source ON knowledge_records(source);
         CREATE INDEX IF NOT EXISTS knowledge_edges_from ON knowledge_edges(from_id);
         CREATE INDEX IF NOT EXISTS knowledge_edges_to ON knowledge_edges(to_id);
         CREATE INDEX IF NOT EXISTS knowledge_outcomes_record ON knowledge_outcomes(record_id);

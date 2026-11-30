@@ -46,6 +46,7 @@ internal static class ToolCatalog
         var projects = new LiveProjectRegistry(registryStore);
         var projectTags = new ProjectTagResolver(projects);
         var projectSync = new ProjectSyncService(Require<IBoardProjectSource>(services), registryStore);
+        var promotion = new KnowledgePromotionService(store, knowledge, embeddings, engineOptions);
 
         return
         [
@@ -68,7 +69,7 @@ internal static class ToolCatalog
             Build(KnowledgeTopTool.Name, KnowledgeTopTool.Title, KnowledgeTopTool.Description, new KnowledgeTopTool(knowledge, actors).Top, readOnly: true, destructive: false, idempotent: true),
             Build(KnowledgeSearchTool.Name, KnowledgeSearchTool.Title, KnowledgeSearchTool.Description, new KnowledgeSearchTool(knowledge, actors).Search, readOnly: true, destructive: false, idempotent: true),
             Build(KnowledgeGetTool.Name, KnowledgeGetTool.Title, KnowledgeGetTool.Description, new KnowledgeGetTool(knowledge).Get, readOnly: true, destructive: false, idempotent: true),
-            Build(KnowledgeUpsertTool.Name, KnowledgeUpsertTool.Title, KnowledgeUpsertTool.Description, new KnowledgeUpsertTool(knowledge, actors).Upsert, readOnly: false, destructive: false, idempotent: false),
+            Build(KnowledgeUpsertTool.Name, KnowledgeUpsertTool.Title, KnowledgeUpsertTool.Description, new KnowledgeUpsertTool(knowledge, promotion, actors).Upsert, readOnly: false, destructive: false, idempotent: false),
             Build(KnowledgeLinkTool.Name, KnowledgeLinkTool.Title, KnowledgeLinkTool.Description, new KnowledgeLinkTool(knowledge, actors).Link, readOnly: false, destructive: false, idempotent: true),
             Build(KnowledgeOutcomeTool.Name, KnowledgeOutcomeTool.Title, KnowledgeOutcomeTool.Description, new KnowledgeOutcomeTool(knowledge, actors).Outcome, readOnly: false, destructive: false, idempotent: false),
         ];

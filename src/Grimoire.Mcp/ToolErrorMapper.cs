@@ -32,6 +32,11 @@ internal static class ToolErrorMapper
             ToolErrorCodes.WriteConflict,
             FirstLine(writeConflict.Message),
             "id"),
+        KnowledgeSourceMemoryNotFoundException sourceMissing => new ToolError(
+            ToolErrorCodes.RecordNotFound,
+            FirstLine(sourceMissing.Message) + " Look the id up with memory_list or memory_history and retry. " +
+            "Nothing was applied by this call.",
+            "sourceMemoryId"),
         ArgumentException argumentException => new ToolError(
             ToolErrorCodes.InvalidRequest,
             FirstLine(argumentException.Message),

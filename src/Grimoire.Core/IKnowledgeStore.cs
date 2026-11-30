@@ -6,6 +6,8 @@ public interface IKnowledgeStore
 
     Task<KnowledgeRecord?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    Task<KnowledgeRecord?> FindBySourceAsync(string source, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<KnowledgeRecordVersion>> GetVersionsAsync(Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<KnowledgeMatch>> SearchAsync(KnowledgeSearchQuery query, CancellationToken cancellationToken);

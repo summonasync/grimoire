@@ -64,6 +64,36 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task FindBySource_ReturnsTheRecordCarryingThatProvenance()
+    {
+        const string provenance = "memory://0198e5e6-1a2b-4c3d-8e9f-2b3c4d5e6f70";
+        await _store.SaveAsync(Input("Unrelated", "no provenance here"), CancellationToken.None);
+        var promoted = await _store.SaveAsync(Input("Owner ruling", "Grimoire wins on conflict.", source: provenance), CancellationToken.None);
+
+        var found = await _store.FindBySourceAsync(provenance, CancellationToken.None);
+
+        found.ShouldNotBeNull();
+        found.Id.ShouldBe(promoted.Id);
+    }
+
+    [Fact]
+    public async Task FindBySource_UnknownSource_ReturnsNull()
+    {
+        await _store.SaveAsync(Input("Unrelated", "no provenance here"), CancellationToken.None);
+
+        var found = await _store.FindBySourceAsync("memory://0198e5e6-1a2b-4c3d-8e9f-2b3c4d5e6f70", CancellationToken.None);
+
+        found.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task FindBySource_BlankSource_Throws()
+    {
+        await Should.ThrowAsync<ArgumentException>(() =>
+            _store.FindBySourceAsync(" ", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Save_Rewrite_WritesVersionRowAndKeepsOldVersionReadable()
     {
         _clock.MoveTo(new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero));

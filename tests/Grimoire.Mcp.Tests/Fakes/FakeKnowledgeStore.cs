@@ -31,6 +31,12 @@ internal sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
         return Task.FromResult(record);
     }
 
+    public Task<KnowledgeRecord?> FindBySourceAsync(string source, CancellationToken cancellationToken)
+    {
+        var match = _records.Values.FirstOrDefault(record => record.Source == source);
+        return Task.FromResult(match);
+    }
+
     public Task<IReadOnlyList<KnowledgeRecordVersion>> GetVersionsAsync(Guid id, CancellationToken cancellationToken)
     {
         _versions.TryGetValue(id, out var versions);

@@ -40,6 +40,14 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         LIMIT $limit;
         """;
 
+    private const string SourceSql = $"""
+        SELECT {RecordColumns}
+        FROM knowledge_records AS r
+        WHERE r.source = $source
+        ORDER BY r.rowid
+        LIMIT 1;
+        """;
+
     private readonly SqliteConnectionStringBuilder _connectionString;
     private readonly IClock _clock;
 
@@ -81,6 +89,16 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         await using var connection = Open();
         await using var command = Command(connection, $"SELECT {RecordColumns} FROM knowledge_records AS r WHERE r.id = $id;");
         Bind(command, "$id", id.ToString());
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? KnowledgeRowMapper.Record(reader) : null;
+    }
+
+    public async Task<KnowledgeRecord?> FindBySourceAsync(string source, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        await using var connection = Open();
+        await using var command = Command(connection, SourceSql);
+        Bind(command, "$source", source);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? KnowledgeRowMapper.Record(reader) : null;
     }

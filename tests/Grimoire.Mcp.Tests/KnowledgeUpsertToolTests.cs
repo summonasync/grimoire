@@ -152,6 +152,156 @@ public sealed class KnowledgeUpsertToolTests
         session.Knowledge.Records.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task Upsert_WithSourceMemoryId_PromotesWithProvenanceAndNearDuplicates()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var source = await SeedMemoryAsync(session, "the promote probe fact", [0f, 1f, 0f]);
+        var near = await SeedMemoryAsync(session, "the promote near duplicate", [0.9f, 0.43589f, 0f]);
+        session.Embeddings.Register("Loopback rule\nThe HTTP face binds 127.0.0.1 only.", [1f, 0f, 0f]);
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "Loopback rule",
+            ["body"] = "The HTTP face binds 127.0.0.1 only.",
+            ["tome"] = "probe-tome",
+            ["sourceMemoryId"] = source.Id.ToString(),
+        });
+
+        result.ShouldSucceed();
+        var payload = result.Payload();
+        payload.GetProperty("tome").GetString().ShouldBe("probe-tome");
+        var nearDuplicates = payload.GetProperty("nearDuplicates");
+        nearDuplicates.GetArrayLength().ShouldBe(1);
+        nearDuplicates[0].GetProperty("memoryId").GetGuid().ShouldBe(near.Id);
+        nearDuplicates[0].GetProperty("similarity").GetDouble().ShouldBe(0.9, 0.001);
+        nearDuplicates[0].GetProperty("snippet").GetString().ShouldBe("the promote near duplicate");
+
+        var stored = payload.GetProperty("id").GetGuid();
+        var record = await session.Knowledge.GetAsync(stored, CancellationToken.None);
+        record.ShouldNotBeNull();
+        record.Source.ShouldBe($"memory://{source.Id}");
+    }
+
+    [Fact]
+    public async Task Upsert_WithSourceMemoryId_LeavesTheSourceMemoryActive()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var source = await SeedMemoryAsync(session, "the promote probe fact", [0f, 1f, 0f]);
+        session.Embeddings.Register("Loopback rule\nThe HTTP face binds 127.0.0.1 only.", [1f, 0f, 0f]);
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "Loopback rule",
+            ["body"] = "The HTTP face binds 127.0.0.1 only.",
+            ["tome"] = "probe-tome",
+            ["sourceMemoryId"] = source.Id.ToString(),
+        });
+
+        result.ShouldSucceed();
+        var after = await session.Store.GetAsync(source.Id, CancellationToken.None);
+        after.ShouldNotBeNull();
+        after.Status.ShouldBe(MemoryStatus.Active);
+        after.TombstoneReason.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Upsert_MissingSourceMemoryId_FailsWithRecordNotFoundNamingTheParameter()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var ghost = Guid.NewGuid();
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "never lands",
+            ["body"] = "the source is gone",
+            ["sourceMemoryId"] = ghost.ToString(),
+        });
+
+        var (code, message, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.RecordNotFound);
+        param.ShouldBe("sourceMemoryId");
+        message.ShouldContain(ghost.ToString());
+        message.ShouldContain("Nothing was applied by this call.");
+        session.Knowledge.Records.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Upsert_MalformedSourceMemoryId_FailsNamingTheParameter()
+    {
+        await using var session = await McpTestSession.StartAsync();
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "t",
+            ["body"] = "b",
+            ["sourceMemoryId"] = "0000",
+        });
+
+        var (code, _, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.InvalidRequest);
+        param.ShouldBe("sourceMemoryId");
+        session.Knowledge.Records.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Upsert_SourceMemoryIdWithId_IsRejectedAsParamConflict()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var source = await SeedMemoryAsync(session, "the promote probe fact", [0f, 1f, 0f]);
+        var created = await SeedAsync(session);
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "t",
+            ["body"] = "b",
+            ["id"] = created.Id.ToString(),
+            ["sourceMemoryId"] = source.Id.ToString(),
+        });
+
+        var (code, _, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.ParamConflict);
+        param.ShouldBe("sourceMemoryId");
+        session.Knowledge.Records.ShouldHaveSingleItem().Id.ShouldBe(created.Id);
+    }
+
+    [Fact]
+    public async Task Upsert_SourceMemoryIdWithSource_IsRejectedAsParamConflict()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var source = await SeedMemoryAsync(session, "the promote probe fact", [0f, 1f, 0f]);
+
+        var result = await session.Client.CallToolAsync("kn_upsert", new Dictionary<string, object?>
+        {
+            ["title"] = "t",
+            ["body"] = "b",
+            ["source"] = "memory://0198e5e6-1a2b-4c3d-8e9f-2b3c4d5e6f70",
+            ["sourceMemoryId"] = source.Id.ToString(),
+        });
+
+        var (code, _, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.ParamConflict);
+        param.ShouldBe("source");
+        session.Knowledge.Records.ShouldBeEmpty();
+    }
+
+    private static async Task<MemoryRecord> SeedMemoryAsync(McpTestSession session, string content, float[] vector)
+    {
+        var record = new MemoryRecord
+        {
+            Id = Guid.NewGuid(),
+            Content = content,
+            Scope = MemoryScope.Project,
+            Kind = MemoryKind.Fact,
+            Actor = MemoryActor.Human,
+            Tome = "probe-tome",
+            CreatedAt = session.Clock.UtcNow,
+            LastAccessedAt = session.Clock.UtcNow,
+        };
+        await session.Store.UpsertAsync(record, vector, CancellationToken.None);
+        return record;
+    }
+
     private static async Task<KnowledgeRecord> SeedAsync(McpTestSession session)
     {
         return await session.Knowledge.SaveAsync(new KnowledgeRecordInput

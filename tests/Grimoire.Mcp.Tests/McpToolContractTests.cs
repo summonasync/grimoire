@@ -45,7 +45,7 @@ public sealed class McpToolContractTests
         data.Add("kn_top", [], ["tome", "limit"]);
         data.Add("kn_search", ["query"], ["tome", "limit"]);
         data.Add("kn_get", ["id"], []);
-        data.Add("kn_upsert", ["title", "body"], ["tome", "tags", "source", "confidence", "id"]);
+        data.Add("kn_upsert", ["title", "body"], ["tome", "tags", "source", "sourceMemoryId", "confidence", "id"]);
         data.Add("kn_link", ["fromId", "toId", "relation"], []);
         data.Add("kn_outcome", ["id", "verdict"], ["note"]);
         data.Add("memory_remember", ["content", "scope"], ["kind", "projectId", "sessionId", "tags", "importance", "tome", "supersedes"]);
@@ -99,6 +99,7 @@ public sealed class McpToolContractTests
         data.Add("kn_upsert", "tome", "string");
         data.Add("kn_upsert", "tags", "array");
         data.Add("kn_upsert", "source", "string");
+        data.Add("kn_upsert", "sourceMemoryId", "string");
         data.Add("kn_upsert", "confidence", "number");
         data.Add("kn_upsert", "id", "string");
         data.Add("kn_link", "fromId", "string");
