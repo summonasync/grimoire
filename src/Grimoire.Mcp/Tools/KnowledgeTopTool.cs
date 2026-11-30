@@ -12,13 +12,12 @@ internal sealed class KnowledgeTopTool(IKnowledgeStore knowledge, MemoryActorPro
     public const string Title = "Top knowledge records";
 
     public const string Description =
-        "Read the top knowledge records of one tome ranked by confidence, then recency - the bulk-fetch door for " +
-        "standing facts; fuzzy semantic lookup belongs to memory_recall, exact text matching to kn_search.";
+        "Top knowledge records of one tome ranked by confidence, then recency; fuzzy lookup belongs to memory_recall, exact text to kn_search.";
 
     public Task<CallToolResult> Top(
-        [Description("Tome to read; omit for your resolved tome. The response echoes the tome actually read.")]
+        [Description("Tome; omit for your resolved tome.")]
         string? tome = null,
-        [Description("Maximum records to return, default 10.")]
+        [Description("Max records, default 10.")]
         int limit = KnowledgeSearchQuery.DefaultLimit,
         CancellationToken cancellationToken = default)
     {

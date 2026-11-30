@@ -13,15 +13,15 @@ internal sealed class KnowledgeOutcomeTool(IKnowledgeStore knowledge, MemoryActo
     public const string Title = "Record a knowledge verdict";
 
     public const string Description =
-        "Record a verdict on a knowledge record - a dumb door: the verdict is stored with your actor provenance and no scoring runs here.";
+        "Record a verdict on a knowledge record - a dumb door: stored with actor provenance, no scoring.";
 
     public Task<CallToolResult> Outcome(
-        [Description("Guid string of the record the verdict is about.")]
+        [Description("Guid of the record the verdict is about.")]
         string id,
-        [Description("What happened when the fact was applied; case-sensitive.")]
+        [Description("What happened when the fact was applied.")]
         [AllowedValues("Worked", "Failed", "Neutral")]
         string verdict,
-        [Description("Optional note with context, e.g. where the fact was applied.")]
+        [Description("Optional context note.")]
         string? note = null,
         CancellationToken cancellationToken = default)
     {

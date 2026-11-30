@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Full-text (FTS5) search over knowledge titles and bodies of one tome; hits carry no body - fetch it with kn_get.",
+    "description": "FTS5 search over knowledge titles and bodies of one tome; fetch bodies with kn_get.",
     "destructive": false,
     "idempotent": true,
     "input": {

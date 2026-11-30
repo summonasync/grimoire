@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Create or rewrite a knowledge record - the canon store for standing facts; a rewrite bumps the version and keeps the old one readable. sourceMemoryId switches to the promote-path: provenance memory://id is stamped and memory nearDuplicates come back as a warning that never blocks.",
+    "description": "Create or rewrite a knowledge record; a rewrite bumps the version, the old one stays readable. sourceMemoryId switches to the promote-path: stamps provenance memory://<id>, memory nearDuplicates return as a warning.",
     "destructive": false,
     "idempotent": false,
     "input": {

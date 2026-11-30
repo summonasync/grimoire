@@ -9,16 +9,14 @@ public sealed class DescriptionBudgetContractTests
     // Raised 16000 -> 16500 on 2026-11-13 by the owner, after the guard fired on a merge rather than on
     // bloat: this tree measures 16075 while origin/main was measured green under the old cap, so it took
     // two real features together - 045's `daily` parameter and 052's memory_note additions - to cross it,
-    // and neither one alone. Raised 16500 -> 18500 on 2026-11-30 with 071 T1: the six kn_* knowledge tools
-    // compose 2106 new chars (kn_top 325, kn_search 339, kn_get 221, kn_upsert 671, kn_link 259, kn_outcome
-    // 291), taking the measured total from 16170 to 18276 across 22 tools. The ceiling is a tripwire for
-    // saturation, not a budget the surface is allowed to grow into silently; at saturation the honest move
-    // is a deliberate raise with the arithmetic recorded, not deleting documentation from whichever feature
-    // noticed last. Headroom against the measured 18276: 224 chars. Later that day 071 T2 folded the
-    // promote path into kn_upsert: the reserved-for-promote sentence came out and sourceMemoryId went in,
-    // netting kn_upsert 671 -> 789 and the measured total 18276 -> 18394; headroom against 18500 is 106.
+    // and neither one alone. 071 T1 measured 18276 against 16500 and raised the ceiling to 18500 with the
+    // arithmetic recorded; the owner VETOED that raise on 2026-11-30 and the standing rule is now: agents
+    // do not raise this ceiling on their own - trim wording instead, a raise needs an explicit owner tap.
+    // The veto trim took kn_* from 2224 to 1362 (kn_upsert 789 -> 487) and shaved memory_note 1769 -> 1041
+    // and memory_list 1550 -> 1064 without touching recall/remember/digest; measured total 18394 -> 16318,
+    // headroom 182. Fields, semantics and error contracts are unchanged - only description wording shrank.
 
-    private const int TotalDescriptionCeiling = 18500;
+    private const int TotalDescriptionCeiling = 16500;
 
     private const int StartupContractCeiling = 2500;
 

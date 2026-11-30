@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Read the top knowledge records of one tome ranked by confidence, then recency - the bulk-fetch door for standing facts; fuzzy semantic lookup belongs to memory_recall, exact text matching to kn_search.",
+    "description": "Top knowledge records of one tome ranked by confidence, then recency; fuzzy lookup belongs to memory_recall, exact text to kn_search.",
     "destructive": false,
     "idempotent": true,
     "input": {

@@ -15,25 +15,25 @@ internal sealed class KnowledgeUpsertTool(
     public const string Title = "Create or rewrite a knowledge record";
 
     public const string Description =
-        "Create or rewrite a knowledge record - the canon store for standing facts; a rewrite bumps the version and keeps the old one readable. " +
-        "sourceMemoryId switches to the promote-path: provenance memory://id is stamped and memory nearDuplicates come back as a warning that never blocks.";
+        "Create or rewrite a knowledge record; a rewrite bumps the version, the old one stays readable. " +
+        "sourceMemoryId switches to the promote-path: stamps provenance memory://<id>, memory nearDuplicates return as a warning.";
 
     public Task<CallToolResult> Upsert(
         [Description("Short title of the fact.")]
         string title,
-        [Description("The fact itself, self-contained and understandable without this conversation.")]
+        [Description("Self-contained fact text.")]
         string body,
-        [Description("Tome namespace to store in; omit for your resolved tome; the response echoes where it landed.")]
+        [Description("Tome; omit for your resolved tome.")]
         string? tome = null,
         [Description("Optional free-form tags.")]
         string[]? tags = null,
-        [Description("Optional free-text provenance; promoting stamps memory://<id> itself.")]
+        [Description("Free-text provenance; omit when promoting.")]
         string? source = null,
-        [Description("Promote: id of the source memory record; it stays Active and untouched.")]
+        [Description("Promote: source memory id; it stays Active.")]
         string? sourceMemoryId = null,
-        [Description("0..1, default 0.5 - how settled the fact is; kn_top ranks on it.")]
+        [Description("0..1, default 0.5; kn_top ranks on it.")]
         double confidence = 0.5,
-        [Description("Guid string of the record to rewrite (bumps the version); omit to create a new record.")]
+        [Description("Guid of the record to rewrite (bumps version); omit to create.")]
         string? id = null,
         CancellationToken cancellationToken = default)
     {

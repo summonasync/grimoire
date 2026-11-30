@@ -12,12 +12,12 @@ internal sealed class KnowledgeSearchTool(IKnowledgeStore knowledge, MemoryActor
     public const string Title = "Search knowledge";
 
     public const string Description =
-        "Full-text (FTS5) search over knowledge titles and bodies of one tome; hits carry no body - fetch it with kn_get.";
+        "FTS5 search over knowledge titles and bodies of one tome; fetch bodies with kn_get.";
 
     public Task<CallToolResult> Search(
-        [Description("Search text; terms are whitespace-split and prefix-matched, quotes are escaped, blank text matches nothing.")]
+        [Description("Terms whitespace-split and prefix-matched; quotes escaped.")]
         string query,
-        [Description("Tome to search; omit for your resolved tome. The response echoes the tome actually searched.")]
+        [Description("Tome; omit for your resolved tome.")]
         string? tome = null,
         [Description("Maximum matches, default 10.")]
         int limit = KnowledgeSearchQuery.DefaultLimit,

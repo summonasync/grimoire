@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Link two knowledge records with a typed relation; both endpoints must exist, re-linking the same pair and relation returns the existing edge.",
+    "description": "Link two knowledge records by a typed relation; endpoints must exist, repeats return the existing edge.",
     "destructive": false,
     "idempotent": true,
     "input": {

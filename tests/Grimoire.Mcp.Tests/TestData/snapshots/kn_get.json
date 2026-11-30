@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Fetch one knowledge record with its body, full version history, edges and outcomes - the drill-in read for anything a kn_search or kn_top hit surfaces.",
+    "description": "Fetch one knowledge record: body, version history, edges, outcomes.",
     "destructive": false,
     "idempotent": true,
     "input": {

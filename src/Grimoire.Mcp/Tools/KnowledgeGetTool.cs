@@ -12,10 +12,10 @@ internal sealed class KnowledgeGetTool(IKnowledgeStore knowledge)
     public const string Title = "Fetch a knowledge record";
 
     public const string Description =
-        "Fetch one knowledge record with its body, full version history, edges and outcomes - the drill-in read for anything a kn_search or kn_top hit surfaces.";
+        "Fetch one knowledge record: body, version history, edges, outcomes.";
 
     public Task<CallToolResult> Get(
-        [Description("Guid string of the record, exactly as a previous kn_ call returned it.")]
+        [Description("Record guid as a previous kn_ call returned it.")]
         string id,
         CancellationToken cancellationToken = default)
     {

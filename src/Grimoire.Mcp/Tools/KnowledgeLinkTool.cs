@@ -12,14 +12,14 @@ internal sealed class KnowledgeLinkTool(IKnowledgeStore knowledge, MemoryActorPr
     public const string Title = "Link knowledge records";
 
     public const string Description =
-        "Link two knowledge records with a typed relation; both endpoints must exist, re-linking the same pair and relation returns the existing edge.";
+        "Link two knowledge records by a typed relation; endpoints must exist, repeats return the existing edge.";
 
     public Task<CallToolResult> Link(
-        [Description("Guid string of the source record.")]
+        [Description("Source record guid.")]
         string fromId,
-        [Description("Guid string of the target record.")]
+        [Description("Target record guid.")]
         string toId,
-        [Description("Relation label, e.g. supports, contradicts, refines.")]
+        [Description("Relation label, e.g. supports, contradicts.")]
         string relation,
         CancellationToken cancellationToken = default)
     {

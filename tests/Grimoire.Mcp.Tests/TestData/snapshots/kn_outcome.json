@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Record a verdict on a knowledge record - a dumb door: the verdict is stored with your actor provenance and no scoring runs here.",
+    "description": "Record a verdict on a knowledge record - a dumb door: stored with actor provenance, no scoring.",
     "destructive": false,
     "idempotent": false,
     "input": {
