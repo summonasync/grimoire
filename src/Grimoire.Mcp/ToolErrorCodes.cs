@@ -20,5 +20,9 @@ internal static class ToolErrorCodes
 
     public const string ReindexRequired = "reindex_required";
 
+    public const string RecordNotFound = "record_not_found";
+
+    public const string WriteConflict = "write_conflict";
+
     public const string InternalError = "internal_error";
 }

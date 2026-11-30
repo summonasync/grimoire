@@ -10,16 +10,20 @@ Grimoire.sln
 ├── src/
 │   ├── Grimoire.Core/             Domain + application: MemoryRecord, Scope/Kind,
 │   │                              RecallQuery, scoring; ports: IMemoryStore,
-│   │                              IEmbeddingProvider, IClock; MemoryService
-│   │                              (remember/recall/forget/list/gc/stats); PersonaService;
-│   │                              BriefService (startup brief); tome partitioning:
-│   │                              TomeKey, TomeResolver, TomeStats. Zero external
-│   │                              service dependencies.
-│   ├── Grimoire.Infrastructure/   Adapters: QdrantMemoryStore, OllamaEmbeddingProvider,
+│   │                              IEmbeddingProvider, IKnowledgeStore, IClock;
+│   │                              MemoryService (remember/recall/forget/list/gc/stats);
+│   │                              PersonaService; BriefService (startup brief);
+│   │                              knowledge domain: KnowledgeRecord, edges, outcomes,
+│   │                              KnowledgePromotionService, KnowledgeFactImporter;
+│   │                              tome partitioning: TomeKey, TomeResolver, TomeStats.
+│   │                              Zero external service dependencies.
+│   ├── Grimoire.Infrastructure/   Adapters: QdrantMemoryStore, SqliteKnowledgeStore
+│   │                              (Microsoft.Data.Sqlite), OllamaEmbeddingProvider,
 │   │                              config loading (~/.grimoire/config.json + GRIMOIRE_* env).
 │   ├── Grimoire.Mcp/              MCP face: stdio server, agent tools over Core services.
-│   ├── Grimoire.Api/              HTTP face: Kestrel loopback host, minimal API endpoints,
-│   │                              static SPA hosting, background GC sweep.
+│   ├── Grimoire.Api/              HTTP face: Kestrel loopback host, minimal API endpoints
+│   │                              (memories + knowledge console API), static SPA hosting,
+│   │                              background GC sweep.
 │   └── Grimoire.Cli/              ENTRY POINT (exe): command routing; `grimoire mcp` hosts
 │                                  the MCP face, `grimoire serve` hosts the HTTP face.
 ├── web/                           Next.js 16 static-export SPA (management UI); build output

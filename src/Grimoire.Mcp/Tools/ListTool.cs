@@ -14,11 +14,9 @@ internal sealed class ListTool(MemoryService memories, IMemoryStore store, Memor
     public const string Title = "List memories";
 
     public const string Description =
-        "Browse stored memories by filter, newest first - full records, Active by default, with status, actor and " +
-        "tags; pass status to audit Superseded or Tombstoned rows, for example to confirm a Fact was already " +
-        "retracted. Pass fields or compact to project each entry down to the keys you need - the cheap path for " +
-        "periodic scans. since/until bound the creation window and actor narrows to one writer. Prefer memory_recall " +
-        "for meaning-based lookup; reads are tome-scoped and the response echoes the tome listed.";
+        "Browse stored memories by filter, newest first; Active by default, pass status to audit Superseded or " +
+        "Tombstoned rows. fields/compact project each entry down - the cheap path for periodic scans. Prefer " +
+        "memory_recall for meaning-based lookup; reads are tome-scoped.";
 
     private static readonly ReadProjectionSurface Surface = new()
     {
@@ -48,19 +46,19 @@ internal sealed class ListTool(MemoryService memories, IMemoryStore store, Memor
         string? sessionId = null,
         [Description("Restrict to memories carrying any of these tags.")]
         string[]? tags = null,
-        [Description("Only records created at or after this; yyyy-MM-dd means local midnight, an ISO-8601 instant is used as-is.")]
+        [Description("Created at or after this; yyyy-MM-dd means local midnight, an ISO-8601 instant as-is.")]
         string? since = null,
-        [Description("Only records created before this; exclusive; yyyy-MM-dd means local midnight, an ISO-8601 instant is used as-is.")]
+        [Description("Created before this (exclusive); yyyy-MM-dd means local midnight, an ISO-8601 instant as-is.")]
         string? until = null,
-        [Description("Only records written by this actor: an alias alone matches any vendor, alias+vendor pins one exactly.")]
+        [Description("Writer filter: an alias alone matches any vendor, alias+vendor pins one exactly.")]
         string? actor = null,
         [Description("Maximum entries to return, default 50.")]
         int limit = 50,
-        [Description("Tome to browse; omit for your resolved tome, or name another tome you own to audit it. The response echoes the tome listed.")]
+        [Description("Tome; omit for your resolved tome, or name another tome you own to audit it.")]
         string? tome = null,
-        [Description("Project each entry to these camelCase keys, e.g. [\"content\", \"createdAt\"]; memoryId is always included and an unknown field is rejected naming the allowed set.")]
+        [Description("Project each entry to these camelCase keys; memoryId always included, unknown names rejected.")]
         string[]? fields = null,
-        [Description("Project each entry to the digest shape (memoryId, content, tags, createdAt) - the cheap path for periodic scans; mutually exclusive with fields.")]
+        [Description("Digest shape (memoryId, content, tags, createdAt); exclusive with fields.")]
         bool compact = false,
         CancellationToken cancellationToken = default)
     {

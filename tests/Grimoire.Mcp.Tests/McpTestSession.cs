@@ -21,6 +21,7 @@ internal sealed class McpTestSession : IAsyncDisposable
 
     private McpTestSession(
         FakeMemoryStore store,
+        FakeKnowledgeStore knowledge,
         FakeEmbeddingProvider embeddings,
         FakeClock clock,
         FakeGcStateStore gcState,
@@ -35,6 +36,7 @@ internal sealed class McpTestSession : IAsyncDisposable
         CancellationTokenSource cancellation)
     {
         Store = store;
+        Knowledge = knowledge;
         Embeddings = embeddings;
         Clock = clock;
         Gc = gcState;
@@ -50,6 +52,8 @@ internal sealed class McpTestSession : IAsyncDisposable
     }
 
     public FakeMemoryStore Store { get; }
+
+    public FakeKnowledgeStore Knowledge { get; }
 
     public FakeEmbeddingProvider Embeddings { get; }
 
@@ -95,6 +99,7 @@ internal sealed class McpTestSession : IAsyncDisposable
         var graph = storeDecorator is null ? store : storeDecorator(store);
         var embeddings = new FakeEmbeddingProvider();
         var clock = new FakeClock();
+        var knowledge = new FakeKnowledgeStore(clock);
         var gc = gcState ?? new FakeGcStateStore();
         var consolidation = consolidationState ?? new FakeConsolidationStateStore();
         var registry = registryStore ?? new FakeProjectRegistryStore(projects ?? DefaultProjects);
@@ -107,7 +112,8 @@ internal sealed class McpTestSession : IAsyncDisposable
             board,
             consolidation,
             manifestsStore,
-            sessionRegistry);
+            sessionRegistry,
+            knowledge);
         var options = hostOptions ?? new McpHostOptions();
         if (identityFile is not null)
         {
@@ -132,7 +138,7 @@ internal sealed class McpTestSession : IAsyncDisposable
         })).WaitAsync(TimeSpan.FromSeconds(15));
 
         return new McpTestSession(
-            store, embeddings, clock, gc, consolidation, registry, manifestsStore, sessionRegistry, client, clientToServer, serverToClient, serverRun, cancellation);
+            store, knowledge, embeddings, clock, gc, consolidation, registry, manifestsStore, sessionRegistry, client, clientToServer, serverToClient, serverRun, cancellation);
     }
 
     public async ValueTask DisposeAsync()

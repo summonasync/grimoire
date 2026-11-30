@@ -18,30 +18,27 @@ internal sealed class NoteTool(
 
     public const string Description =
         "Zero-ceremony journal write: supply content, the server does the bookkeeping - kind is always " +
-        "Journal, importance is fixed at 0.5. Pass topic to force a topic:<value> stamp; without it the top " +
-        "embedding neighbors vote and two agreeing neighbors at similarity >= 0.75 stamp their shared topic, " +
-        "a winning vote under the confidence threshold stamps nothing and topicRationale says why. Scope " +
-        "defaults to 'Project' and resolves projectId from the caller's working directory via the project " +
-        "registry (an unresolved cwd is rejected with the registered aliases); 'Session' keeps a ~24h TTL; " +
-        "'Global' and 'Personal' live across projects. The response is one payload carrying memoryId, scope, " +
-        "projectId, topicTag, topicDecision, topicRationale and nearDuplicates; an identical retry replays " +
-        "idempotently. For durable curated facts use memory_remember instead.";
+        "Journal, importance fixed at 0.5. Pass topic to force a topic:<value> stamp; without it embedding " +
+        "neighbors vote and a confident agreement stamps the shared topic (topicRationale explains a no-stamp). " +
+        "Scope defaults to 'Project', resolving projectId from the working directory via the project registry; " +
+        "'Session' keeps a ~24h TTL; 'Global' and 'Personal' live across projects. nearDuplicates ride the " +
+        "response; an identical retry replays idempotently. For durable curated facts use memory_remember.";
 
     public Task<CallToolResult> Note(
-        [Description("The note text. Make it self-contained - understandable months later without this conversation.")]
+        [Description("Self-contained note text, understandable months later.")]
         string content,
-        [Description("Defaults to 'Project'. Session expires after ~24h; Project needs a registered projectId (or auto-tag from the working directory); Global and Personal live across projects.")]
+        [Description("Defaults to 'Project'; see the tool description for scope semantics.")]
         [AllowedValues("Session", "Project", "Global", "Personal")]
         string scope = "Project",
-        [Description("Registered project alias. Required for scope=Project unless the working directory matches a registered project path (auto-tag); unknown values are rejected with the registered set. Optional provenance on Global/Personal.")]
+        [Description("Registered alias; required for Project unless cwd auto-tags; unknown values rejected naming the registered set.")]
         string? projectId = null,
         [Description("Only for scope=Session: identifies the current session.")]
         string? sessionId = null,
-        [Description("Explicit topic hint, normalized to topic:<value> and stamped over the neighbor vote; omit it to let the neighbors classify.")]
+        [Description("Explicit topic hint; omit to let neighbors classify.")]
         string? topic = null,
-        [Description("Optional free-form tags merged with the server-stamped topic tag.")]
+        [Description("Free-form tags merged with the stamped topic tag.")]
         string[]? tags = null,
-        [Description("Tome the note belongs to. Writes are tome-bound: passing tome is how a note lands in another tome you own; omit it to write into your resolved tome. The response echoes where the note landed.")]
+        [Description("Writes are tome-bound: pass tome to land in another tome you own; omit for your resolved tome.")]
         string? tome = null,
         CancellationToken cancellationToken = default)
     {

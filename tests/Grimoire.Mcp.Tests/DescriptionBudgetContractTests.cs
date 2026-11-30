@@ -9,10 +9,13 @@ public sealed class DescriptionBudgetContractTests
     // Raised 16000 -> 16500 on 2026-11-13 by the owner, after the guard fired on a merge rather than on
     // bloat: this tree measures 16075 while origin/main was measured green under the old cap, so it took
     // two real features together - 045's `daily` parameter and 052's memory_note additions - to cross it,
-    // and neither one alone. The ceiling is a tripwire for saturation, not a budget the surface is
-    // allowed to grow into silently; at saturation the honest move is a deliberate raise with the
-    // arithmetic recorded, not deleting documentation from whichever feature noticed last. Headroom
-    // against the measured 16075: 425 chars across all 16 tools.
+    // and neither one alone. 071 T1 measured 18276 against 16500 and raised the ceiling to 18500 with the
+    // arithmetic recorded; the owner VETOED that raise on 2026-11-30 and the standing rule is now: agents
+    // do not raise this ceiling on their own - trim wording instead, a raise needs an explicit owner tap.
+    // The veto trim took kn_* from 2224 to 1362 (kn_upsert 789 -> 487) and shaved memory_note 1769 -> 1041
+    // and memory_list 1550 -> 1064 without touching recall/remember/digest; measured total 18394 -> 16318,
+    // headroom 182. Fields, semantics and error contracts are unchanged - only description wording shrank.
+
     private const int TotalDescriptionCeiling = 16500;
 
     private const int StartupContractCeiling = 2500;

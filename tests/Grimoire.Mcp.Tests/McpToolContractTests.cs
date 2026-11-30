@@ -14,6 +14,12 @@ public sealed class McpToolContractTests
     public static TheoryData<string, string[]> TeachingKeywords()
     {
         var data = new TheoryData<string, string[]>();
+        data.Add("kn_top", ["confidence", "recency", "tome", "memory_recall", "kn_search"]);
+        data.Add("kn_search", ["FTS5", "titles and bodies", "kn_get", "tome"]);
+        data.Add("kn_get", ["body", "version history", "edges", "outcomes"]);
+        data.Add("kn_upsert", ["rewrite", "version", "nearDuplicates", "promote-path"]);
+        data.Add("kn_link", ["typed relation", "endpoints", "existing edge"]);
+        data.Add("kn_outcome", ["verdict", "dumb door", "provenance", "no scoring"]);
         data.Add("memory_remember", ["supersedes", "nearDuplicates", "actor provenance", "never store secrets", "tome", "durable facts in English", "quotes as spoken"]);
         data.Add("memory_recall", ["before you assume", "memory_scry", "tome", "access stats", "narrow with scope"]);
         data.Add("memory_forget", ["tombstone", "forgotten=false", "tome"]);
@@ -36,6 +42,12 @@ public sealed class McpToolContractTests
     public static TheoryData<string, string[], string[]> ParameterContracts()
     {
         var data = new TheoryData<string, string[], string[]>();
+        data.Add("kn_top", [], ["tome", "limit"]);
+        data.Add("kn_search", ["query"], ["tome", "limit"]);
+        data.Add("kn_get", ["id"], []);
+        data.Add("kn_upsert", ["title", "body"], ["tome", "tags", "source", "sourceMemoryId", "confidence", "id"]);
+        data.Add("kn_link", ["fromId", "toId", "relation"], []);
+        data.Add("kn_outcome", ["id", "verdict"], ["note"]);
         data.Add("memory_remember", ["content", "scope"], ["kind", "projectId", "sessionId", "tags", "importance", "tome", "supersedes"]);
         data.Add("memory_recall", ["query"], ["scope", "kind", "projectId", "sessionId", "tags", "since", "until", "actor", "limit", "tome", "fields", "compact"]);
         data.Add("memory_forget", ["memoryId", "reason"], ["tome"]);
@@ -58,6 +70,7 @@ public sealed class McpToolContractTests
     public static TheoryData<string, string, string[]> EnumContracts()
     {
         var data = new TheoryData<string, string, string[]>();
+        data.Add("kn_outcome", "verdict", ["Worked", "Failed", "Neutral"]);
         data.Add("memory_remember", "scope", ["Session", "Project", "Global", "Personal"]);
         data.Add("memory_remember", "kind", ["Journal", "Fact"]);
         data.Add("memory_note", "scope", ["Session", "Project", "Global", "Personal"]);
@@ -75,6 +88,26 @@ public sealed class McpToolContractTests
     public static TheoryData<string, string, string> TypeContracts()
     {
         var data = new TheoryData<string, string, string>();
+        data.Add("kn_top", "tome", "string");
+        data.Add("kn_top", "limit", "integer");
+        data.Add("kn_search", "query", "string");
+        data.Add("kn_search", "tome", "string");
+        data.Add("kn_search", "limit", "integer");
+        data.Add("kn_get", "id", "string");
+        data.Add("kn_upsert", "title", "string");
+        data.Add("kn_upsert", "body", "string");
+        data.Add("kn_upsert", "tome", "string");
+        data.Add("kn_upsert", "tags", "array");
+        data.Add("kn_upsert", "source", "string");
+        data.Add("kn_upsert", "sourceMemoryId", "string");
+        data.Add("kn_upsert", "confidence", "number");
+        data.Add("kn_upsert", "id", "string");
+        data.Add("kn_link", "fromId", "string");
+        data.Add("kn_link", "toId", "string");
+        data.Add("kn_link", "relation", "string");
+        data.Add("kn_outcome", "id", "string");
+        data.Add("kn_outcome", "verdict", "string");
+        data.Add("kn_outcome", "note", "string");
         data.Add("memory_remember", "content", "string");
         data.Add("memory_remember", "tags", "array");
         data.Add("memory_remember", "importance", "number");
@@ -125,7 +158,7 @@ public sealed class McpToolContractTests
     }
 
     [Fact]
-    public async Task ExposesExactlyTheSixteenContractedTools()
+    public async Task ExposesExactlyTheTwentyTwoContractedTools()
     {
         await using var session = await McpTestSession.StartAsync();
 

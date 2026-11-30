@@ -1,0 +1,69 @@
+{
+  "contract": {
+    "description": "Fetch one knowledge record: body, version history, edges, outcomes.",
+    "destructive": false,
+    "idempotent": true,
+    "input": {
+      "parameters": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "name": "kn_get",
+    "readOnly": true,
+    "title": "Fetch a knowledge record"
+  },
+  "output": {
+    "edges": {
+      "arrayOf": {
+        "actor": "string",
+        "createdAt": "string",
+        "fromId": "string",
+        "id": "string",
+        "relation": "string",
+        "toId": "string"
+      }
+    },
+    "outcomes": {
+      "arrayOf": {
+        "actor": "string",
+        "createdAt": "string",
+        "id": "string",
+        "note": "string",
+        "recordId": "string",
+        "verdict": "string"
+      }
+    },
+    "record": {
+      "actor": "string",
+      "body": "string",
+      "confidence": "number",
+      "createdAt": "string",
+      "id": "string",
+      "source": "string",
+      "tags": {
+        "arrayOf": "string"
+      },
+      "title": "string",
+      "tome": "string",
+      "updatedAt": "string",
+      "version": "number"
+    },
+    "versions": {
+      "arrayOf": {
+        "actor": "string",
+        "body": "string",
+        "savedAt": "string",
+        "tags": {
+          "arrayOf": "string"
+        },
+        "title": "string",
+        "version": "number"
+      }
+    }
+  }
+}

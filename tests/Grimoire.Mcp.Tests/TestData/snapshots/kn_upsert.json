@@ -1,0 +1,73 @@
+{
+  "contract": {
+    "description": "Create or rewrite a knowledge record; a rewrite bumps the version, the old one stays readable. sourceMemoryId switches to the promote-path: stamps provenance memory://<id>, memory nearDuplicates return as a warning.",
+    "destructive": false,
+    "idempotent": false,
+    "input": {
+      "parameters": {
+        "body": {
+          "type": "string"
+        },
+        "confidence": {
+          "default": 0.5,
+          "type": "number"
+        },
+        "id": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceMemoryId": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tags": {
+          "default": null,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "tome": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "body",
+        "title"
+      ]
+    },
+    "name": "kn_upsert",
+    "readOnly": false,
+    "title": "Create or rewrite a knowledge record"
+  },
+  "output": {
+    "actor": "string",
+    "confidence": "number",
+    "createdAt": "string",
+    "id": "string",
+    "title": "string",
+    "tome": "string",
+    "updatedAt": "string",
+    "version": "number"
+  }
+}

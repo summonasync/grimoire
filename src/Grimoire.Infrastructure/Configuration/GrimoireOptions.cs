@@ -16,6 +16,8 @@ public sealed record GrimoireOptions
 
     public SessionsOptions Sessions { get; init; } = new();
 
+    public KnowledgeOptions Knowledge { get; init; } = new();
+
     public double SessionsRetentionHoursOrDefault => Sessions.RetentionHours ?? Memory.SessionTtlHours;
 
     public IReadOnlyList<ProjectAliasRecord> Projects { get; init; } = [];

@@ -5,7 +5,7 @@ namespace Grimoire.Mcp.Tests;
 
 public sealed class ReadmeToolTableTests
 {
-    private const int ContractedToolCount = 16;
+    private const int ContractedToolCount = 22;
 
     [Fact]
     public void ToolTable_ListsEveryContractedToolExactlyOnce()
@@ -13,7 +13,7 @@ public sealed class ReadmeToolTableTests
         var names = ReadmeSurface.ToolTableNames(ReadmeSurface.ReadmeText());
 
         ContractedToolNames.All.Length.ShouldBe(ContractedToolCount, customMessage:
-            "the contracted roster is no longer 16 tools — re-check the README table denominator with it");
+            "the contracted roster is no longer 22 tools — re-check the README table denominator with it");
         names.Length.ShouldBe(ContractedToolCount, customMessage:
             $"README lists {names.Length} tool rows, the contract is {ContractedToolCount} — " +
             $"missing [{string.Join(", ", ContractedToolNames.All.Except(names, StringComparer.Ordinal))}], " +

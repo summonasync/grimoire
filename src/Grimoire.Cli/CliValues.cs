@@ -118,4 +118,23 @@ internal static class CliValues
     private static MemoryScope ParseScope(CommandSpec spec, string value) =>
         Enum.TryParse<MemoryScope>(value, ignoreCase: true, out var scope) && Enum.IsDefined(scope) ? scope
             : throw new UsageException($"Unknown scope '{value}' (expected: session, project, global, personal).", spec);
+
+    internal static string? Tome(CommandSpec spec, string? value) =>
+        value is null
+            ? null
+            : TomeKey.TryNormalize(value, out var tome)
+                ? tome
+                : throw new UsageException(
+                    $"--tome must be a lowercase kebab-case tome key; '{value}' is not a valid tome key.", spec);
+
+    internal static Guid KnowledgeId(CommandSpec spec, string name, string value) =>
+        Guid.TryParseExact(value, "D", out var id)
+            ? id
+            : throw new UsageException(
+                $"--{name}: '{value}' is not a canonical UUID - pass the id exactly as a knowledge verb returned it.", spec);
+
+    internal static string RequiredText(CommandSpec spec, string what, string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? throw new UsageException($"{what} must not be empty or whitespace.", spec)
+            : value;
 }

@@ -1,0 +1,52 @@
+{
+  "contract": {
+    "description": "FTS5 search over knowledge titles and bodies of one tome; fetch bodies with kn_get.",
+    "destructive": false,
+    "idempotent": true,
+    "input": {
+      "parameters": {
+        "limit": {
+          "default": 10,
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        },
+        "tome": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "name": "kn_search",
+    "readOnly": true,
+    "title": "Search knowledge"
+  },
+  "output": {
+    "count": "number",
+    "matches": {
+      "arrayOf": {
+        "actor": "string",
+        "confidence": "number",
+        "createdAt": "string",
+        "id": "string",
+        "score": "number",
+        "source": "string",
+        "tags": {
+          "arrayOf": "string"
+        },
+        "title": "string",
+        "tome": "string",
+        "updatedAt": "string",
+        "version": "number"
+      }
+    },
+    "tome": "string"
+  }
+}

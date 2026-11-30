@@ -11,6 +11,7 @@ public sealed class EnumRejectionContractTests
     public static TheoryData<string, string, string[], string> EnumSites()
     {
         var data = new TheoryData<string, string, string[], string>();
+        data.Add("kn_outcome", "verdict", ["Worked", "Failed", "Neutral"], "worked");
         data.Add("memory_list", "scope", ScopeTokens, "global");
         data.Add("memory_list", "kind", new[] { "Journal", "Fact" }, "fact");
         data.Add("memory_list", "status", new[] { "Active", "Superseded", "Tombstoned" }, "active");
@@ -27,6 +28,7 @@ public sealed class EnumRejectionContractTests
 
     private static Dictionary<string, object?> Args(string tool, string param, string value) => tool switch
     {
+        "kn_outcome" => new Dictionary<string, object?> { ["id"] = Guid.NewGuid().ToString("D"), [param] = value },
         "memory_recall" => new Dictionary<string, object?> { ["query"] = "enum rejection contract", [param] = value },
         "memory_scry" => new Dictionary<string, object?> { ["query"] = "enum rejection contract", [param] = value },
         "memory_remember" => new Dictionary<string, object?>
@@ -47,6 +49,7 @@ public sealed class EnumRejectionContractTests
     public static TheoryData<string, string, string[]> EnumSiteTokens()
     {
         var data = new TheoryData<string, string, string[]>();
+        data.Add("kn_outcome", "verdict", ["Worked", "Failed", "Neutral"]);
         data.Add("memory_list", "scope", ScopeTokens);
         data.Add("memory_list", "kind", new[] { "Journal", "Fact" });
         data.Add("memory_list", "status", new[] { "Active", "Superseded", "Tombstoned" });
@@ -182,6 +185,7 @@ public sealed class EnumRejectionContractTests
         Enum.GetNames<MemoryStatus>().ShouldBe(["Active", "Superseded", "Tombstoned"]);
         Enum.GetNames<ScryAttribution>().ShouldBe(["None", "Light", "Full"]);
         Enum.GetNames<ProjectAction>().ShouldBe(["List", "Add", "Update", "Remove", "Sync"]);
+        Enum.GetNames<KnowledgeVerdict>().ShouldBe(["Worked", "Failed", "Neutral"]);
     }
 
     [Fact]

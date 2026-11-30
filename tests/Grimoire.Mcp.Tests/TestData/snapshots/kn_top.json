@@ -1,0 +1,46 @@
+{
+  "contract": {
+    "description": "Top knowledge records of one tome ranked by confidence, then recency; fuzzy lookup belongs to memory_recall, exact text to kn_search.",
+    "destructive": false,
+    "idempotent": true,
+    "input": {
+      "parameters": {
+        "limit": {
+          "default": 10,
+          "type": "integer"
+        },
+        "tome": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": []
+    },
+    "name": "kn_top",
+    "readOnly": true,
+    "title": "Top knowledge records"
+  },
+  "output": {
+    "count": "number",
+    "records": {
+      "arrayOf": {
+        "actor": "string",
+        "confidence": "number",
+        "createdAt": "string",
+        "id": "string",
+        "source": "string",
+        "tags": {
+          "arrayOf": "string"
+        },
+        "title": "string",
+        "tome": "string",
+        "updatedAt": "string",
+        "version": "number"
+      }
+    },
+    "tome": "string"
+  }
+}

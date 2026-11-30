@@ -12,10 +12,11 @@ changing anything — this file is the entry point, not a replacement.
 
 Grimoire — a local agent memory service (short-term session, long-term project/global,
 personal) with three faces of one binary: MCP stdio server (`grimoire mcp`), loopback web
-server + SPA (`grimoire serve`), management CLI. Store: Qdrant. Embeddings: Ollama behind a
-pluggable port. Memory is partitioned into tomes (ADR-007) — persona-isolated containers
-keyed by the writer's actor alias; `memory_scry` is the one deliberate cross-tome read.
-Full topology: `CONTEXT.md`.
+server + SPA (`grimoire serve`), management CLI. Stores: Qdrant for memories, embedded
+SQLite for the knowledge face (`kn_*` tools, `grimoire knowledge` verbs). Embeddings:
+Ollama behind a pluggable port. Memory is partitioned into tomes (ADR-007) —
+persona-isolated containers keyed by the writer's actor alias; `memory_scry` is the one
+deliberate cross-tome read. Full topology: `CONTEXT.md`.
 
 Current state: landed and acceptance-verified — the MVP, honest writes, startup brief,
 corrections (restore/chains), the teaching contract, ops trust, the Tome/Scry tenant model
@@ -25,7 +26,7 @@ ONLY through the Overmind MCP tools.
 
 ## Stack
 
-- .NET 10 / C# 14, ASP.NET Core minimal APIs, no ORM (Qdrant client only)
+- .NET 10 / C# 14, ASP.NET Core minimal APIs, no ORM (Qdrant client + Microsoft.Data.Sqlite)
 - ModelContextProtocol C# SDK (MCP face)
 - Next.js 16 static export, React 19, TypeScript strict, Tailwind 4, React Query 5 (SPA)
 - Tests: xUnit + Shouldly + NSubstitute; `tests/` mirrors `src/`

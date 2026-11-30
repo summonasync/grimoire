@@ -21,12 +21,14 @@ internal sealed class FakeServiceProvider : IServiceProvider
         IBoardProjectSource? board = null,
         IConsolidationStateStore? consolidationState = null,
         ITomeManifestStore? manifests = null,
-        ISessionRegistry? sessions = null)
+        ISessionRegistry? sessions = null,
+        IKnowledgeStore? knowledge = null)
     {
         IProjectRegistryStore effectiveRegistryStore = registryStore ?? new FakeProjectRegistryStore();
         _services = new Dictionary<Type, object>
         {
             [typeof(IMemoryStore)] = store,
+            [typeof(IKnowledgeStore)] = knowledge ?? new FakeKnowledgeStore((FakeClock)clock),
             [typeof(IEmbeddingProvider)] = embeddings,
             [typeof(IClock)] = clock,
             [typeof(IActorClaimProvider)] = claims ?? new FakeActorClaimProvider(),

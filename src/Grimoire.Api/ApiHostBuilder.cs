@@ -120,6 +120,16 @@ public static class ApiHostBuilder
         app.MapHealthEndpoints(store, embeddings, clock);
         app.MapVersionEndpoints();
         app.MapAgentEndpoints(new AgentActivityProjection(store, clock));
+        // The knowledge store rides the same container as serve; hand-built containers without it
+        // (parity and bind hosts) get no routes rather than dead answers for an unwired surface.
+        if (services.GetService<IKnowledgeStore>() is { } knowledge)
+        {
+            app.MapKnowledgeEndpoints(
+                knowledge,
+                new KnowledgePromotionService(store, knowledge, embeddings, engineOptions),
+                tomeResolver,
+                store);
+        }
         // Hand-built containers (parity and bind tests) resolve no registry; mapping a route
         // over an absent surface would answer an empty list for a store that is not wired at all.
         if (services.GetService<ISessionRegistry>() is { } sessions)

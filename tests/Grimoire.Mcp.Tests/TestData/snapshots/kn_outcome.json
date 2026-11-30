@@ -1,0 +1,39 @@
+{
+  "contract": {
+    "description": "Record a verdict on a knowledge record - a dumb door: stored with actor provenance, no scoring.",
+    "destructive": false,
+    "idempotent": false,
+    "input": {
+      "parameters": {
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "verdict"
+      ]
+    },
+    "name": "kn_outcome",
+    "readOnly": false,
+    "title": "Record a knowledge verdict"
+  },
+  "output": {
+    "actor": "string",
+    "createdAt": "string",
+    "id": "string",
+    "note": "string",
+    "recordId": "string",
+    "verdict": "string"
+  }
+}

@@ -8,11 +8,15 @@
 Grimoire is a local agent memory service: short-term (session), long-term (project/global)
 and personal memory for AI coding agents, plus the tooling around it. One binary, three faces:
 
-- **MCP server** (`grimoire mcp`, stdio) — the agent-facing surface: `memory_remember`,
-  `memory_recall`, `memory_brief`, `memory_scry`, `memory_forget`, `memory_history`,
-  `memory_restore`, `memory_list`, `memory_persona_get`, `memory_compact_candidates`,
-  `memory_stats`, `memory_tome_create`. Every tool takes a `tome` param; omit it to work
-  in your resolved tome (see Tomes below).
+- **MCP server** (`grimoire mcp`, stdio) — the agent-facing surface: the memory tools
+  (`memory_remember`, `memory_recall`, `memory_brief`, `memory_scry`, `memory_forget`,
+  `memory_history`, `memory_restore`, `memory_list`, `memory_persona_get`,
+  `memory_compact_candidates`, `memory_digest`, `memory_note`, `memory_stats`,
+  `memory_tome_create`) plus the knowledge tools (`kn_top`, `kn_search`, `kn_get`,
+  `kn_upsert`, `kn_link`, `kn_outcome`) and the registry doors (`projects`,
+  `session_identity_set`) — 22 tools. Memory tools take a `tome` param; omit it to work
+  in your resolved tome (see Tomes below). The knowledge tools that address one record
+  (`kn_get`, `kn_link`, `kn_outcome`) take its id instead.
 - **Local web server** (`grimoire serve`, loopback HTTP + static SPA) — the human-facing
   surface: browse/search/edit memories, manage the tome shelf (create manifests, edit
   descriptions, purge a tome behind a typed confirmation), edit persona, scry across
@@ -33,9 +37,12 @@ contract tests with `GRIMOIRE_UPDATE_TOOL_SNAPSHOTS=1` to regenerate), so review
 contract diff in that JSON. The teaching-keyword pins in the same test class stay — they
 guard teaching quality the snapshots cannot express.
 
-All three faces are independent clients of one Qdrant instance (vectors + payload metadata).
-There is no internal hub and no IPC between faces — Qdrant is the single source of truth.
-`serve` is optional: the MCP and CLI faces work with only Qdrant running.
+Memories live in one Qdrant instance (vectors + payload metadata); all three faces are
+independent clients of it. The knowledge face lives outside that store: an embedded SQLite
+database (`knowledge.databasePath`, default `~/.grimoire/knowledge.db`) that needs no
+service. There is no internal hub and no IPC between faces — for memories, Qdrant is the
+single source of truth; for knowledge, the SQLite file is. `serve` is optional: the MCP and
+CLI faces work with only Qdrant running, and knowledge reads work with neither.
 
 ## Solution shape
 
@@ -45,7 +52,7 @@ One deployable (self-contained .NET 10 binary). Projects:
 Grimoire.Cli (entry exe) ── hosts `mcp` and `serve` faces, routes management commands
 ├── Grimoire.Mcp           stdio MCP server (ModelContextProtocol SDK)
 ├── Grimoire.Api           Kestrel loopback host: minimal API + static SPA + GC sweep
-├── Grimoire.Infrastructure Qdrant store, Ollama embeddings, config
+├── Grimoire.Infrastructure Qdrant store, SQLite knowledge store, Ollama embeddings, config
 └── Grimoire.Core          domain + ports (IMemoryStore, IEmbeddingProvider, IClock)
 web/                       Next.js static-export SPA, served by Grimoire.Api
 ```
@@ -97,6 +104,13 @@ a payload. Two orthogonal dimensions:
 - **Scry is the one cross-tome door** (ADR-007): `memory_scry` reads other tomes at query
   time — facts by default, journal opt-in, session never, anonymous by default
   (`light`/`full` attribution opt-in); the store always keeps full provenance.
+- **Knowledge is the fourth face** (feature 071), outside the table above: versioned,
+  FTS5-searchable records of fact in an embedded SQLite database — no vectors, no scopes,
+  no recall scoring. The maturity ladder is journal → fact (memory compaction) → knowledge
+  (the promote path): `kn_upsert` with `sourceMemoryId` stamps provenance `memory://<id>`
+  and leaves the source memory Active; Qdrant near-duplicates warn instead of blocking.
+  Edges are typed relations between records; outcomes are dumb verdicts (`Worked` /
+  `Failed` / `Neutral`) — no scoring, no decay.
 
 ## Standing rules
 
@@ -128,10 +142,13 @@ a payload. Two orthogonal dimensions:
   (auto-memory and analogues) is an ephemeral cache that LINKS instead of copying fact content;
   on conflict, grimoire wins. (Owner ruling 2026-11-03 — an unrecorded contract, not a
   duplication bug; folded into feature 048 on 2026-11-12.)
-- **The core never runs an LLM.** Journal → knowledge compaction works as: the core detects
+- **The core never runs an LLM.** Journal → fact compaction works as: the core detects
   candidates (`memory_compact_candidates` — clustering + staleness over stored embeddings,
   pure math), an agent client distills them into `kind=fact` records (`sources` provenance)
   and tombstones the consumed journal entries; `memory_stats` reports `pendingCompaction`.
+  The next maturity step is agent-driven too: the fact → knowledge promote path
+  (`kn_upsert` with `sourceMemoryId`, `grimoire knowledge promote`) copies with provenance
+  and never retracts the source.
   A dedicated memo-agent process is a v2 option, not v1.
 - **Payload schema is additive-only** — it is a contract for stored data (ADR-005).
 
@@ -140,7 +157,7 @@ a payload. Two orthogonal dimensions:
 | Layer | Technology |
 |---|---|
 | Runtime | .NET 10 / C# 14, single solution `Grimoire.sln` |
-| Store | Qdrant (docker compose in `deploy/`) — sole store, no SQL database |
+| Store | Qdrant (docker compose in `deploy/`) for memories; SQLite via Microsoft.Data.Sqlite for the knowledge face (embedded file, no service) |
 | Embeddings | Ollama (default adapter) behind `IEmbeddingProvider`; ONNX in-proc adapter planned |
 | MCP | ModelContextProtocol C# SDK (stdio) |
 | HTTP | ASP.NET Core minimal APIs, loopback bind |
