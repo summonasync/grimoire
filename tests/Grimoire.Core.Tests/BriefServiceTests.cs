@@ -72,6 +72,33 @@ public sealed class BriefServiceTests
     }
 
     [Fact]
+    public async Task Brief_PendingEntriesAtTheReflectionThreshold_MarksReflectionDue()
+    {
+        SeedStaleJournal("wired serilog twice", [1f, 0.05f, 0f]);
+        SeedStaleJournal("wired serilog again", [1f, 0.05f, 0.05f]);
+
+        var brief = await Service(new MemoryEngineOptions { ReflectionDueThreshold = 2 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.CompactionDue.ShouldNotBeNull();
+        brief.CompactionDue!.ReflectionDue.ShouldBeTrue(
+            customMessage: "the marker fires at the threshold itself, the comparison is >= not >");
+    }
+
+    [Fact]
+    public async Task Brief_PendingEntriesBelowTheReflectionThreshold_StaysUnmarked()
+    {
+        SeedStaleJournal("wired serilog twice", [1f, 0.05f, 0f]);
+        SeedStaleJournal("wired serilog again", [1f, 0.05f, 0.05f]);
+
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        brief.CompactionDue.ShouldNotBeNull();
+        brief.CompactionDue!.PendingEntries.ShouldBe(2);
+        brief.CompactionDue!.ReflectionDue.ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Brief_BelowMinClusterStaleness_ReportsNoCompactionDue()
     {
         Seed("fresh note", kind: MemoryKind.Journal);

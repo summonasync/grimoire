@@ -396,9 +396,17 @@ public sealed class BriefService(
 
         var points = await store.FetchAsync(filter, cancellationToken);
         var groups = CompactionPlanner.Plan(points, now, _options.Compaction);
-        return groups.Count == 0
-            ? null
-            : new BriefCompactionDue { PendingEntries = groups.Sum(group => group.MemoryIds.Count) };
+        if (groups.Count == 0)
+        {
+            return null;
+        }
+
+        var pendingEntries = groups.Sum(group => group.MemoryIds.Count);
+        return new BriefCompactionDue
+        {
+            PendingEntries = pendingEntries,
+            ReflectionDue = pendingEntries >= _options.ReflectionDueThreshold,
+        };
     }
 
     internal async Task<(IReadOnlyList<BriefFact> Items, IReadOnlyList<MemoryRecord> Dropped)> CollectFactsAsync(

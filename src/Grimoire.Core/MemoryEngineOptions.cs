@@ -34,6 +34,8 @@ public sealed record MemoryEngineOptions
 
     public CompactionOptions Compaction { get; init; } = new();
 
+    public int ReflectionDueThreshold { get; init; } = 10;
+
     public int RecallOversampling { get; init; } = 3;
 
     public double RecallForeignProjectFactor { get; init; } = 0.6;

@@ -152,6 +152,39 @@ public sealed class BriefToolTests
     }
 
     [Fact]
+    public async Task Brief_CompactionOverTheReflectionThreshold_RendersTheMarker()
+    {
+        var engineOptions = new MemoryEngineOptions { ReflectionDueThreshold = 2 };
+        await using var session = await McpTestSession.StartAsync(engineOptions: engineOptions);
+        var stale = session.Clock.UtcNow.AddDays(-30);
+        await session.Store.UpsertAsync(StaleJournal("Mediator dispatch generics keep biting us", stale), new float[] { 1, 0.05f, 0 }, CancellationToken.None);
+        await session.Store.UpsertAsync(StaleJournal("Generic dispatch issues with Mediator again", stale), new float[] { 1, 0.05f, 0.05f }, CancellationToken.None);
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        result.Payload().GetProperty("compactionDue").GetProperty("reflectionDue").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Brief_CompactionUnderTheReflectionThreshold_WritesNoMarkerKey()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var stale = session.Clock.UtcNow.AddDays(-30);
+        await session.Store.UpsertAsync(StaleJournal("Mediator dispatch generics keep biting us", stale), new float[] { 1, 0.05f, 0 }, CancellationToken.None);
+        await session.Store.UpsertAsync(StaleJournal("Generic dispatch issues with Mediator again", stale), new float[] { 1, 0.05f, 0.05f }, CancellationToken.None);
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var due = result.Payload().GetProperty("compactionDue");
+        due.GetProperty("pendingEntries").GetInt64().ShouldBe(2);
+        due.TryGetProperty("reflectionDue", out _).ShouldBeFalse();
+        due.GetRawText().ShouldBe("""{"pendingEntries":2}""",
+            customMessage: "under the threshold the section must serialize exactly as before — a null marker writes no key, not a false one");
+    }
+
+    [Fact]
     public async Task Brief_TomeParam_BriefsTheNamedTomeAndEchoesIt()
     {
         await using var session = await McpTestSession.StartAsync();

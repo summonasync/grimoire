@@ -82,8 +82,16 @@ internal sealed class BriefTool(BriefService brief, IMemoryStore store, MemoryAc
         }, cancellationToken);
     }
 
+    // The marker rides the section only when the backlog crossed the reflection threshold; a null
+    // writes no key, so payloads under the threshold stay byte-identical to the pre-marker shape.
     private static BriefCompactionSection? ToCompactionSection(BriefCompactionDue? due) =>
-        due is null ? null : new BriefCompactionSection { PendingEntries = due.PendingEntries };
+        due is null
+            ? null
+            : new BriefCompactionSection
+            {
+                PendingEntries = due.PendingEntries,
+                ReflectionDue = due.ReflectionDue ? true : null,
+            };
 
     private const string PolicyNote =
         "applicable policy for this tome: knowledge records tagged 'policy', top by confidence then recency";

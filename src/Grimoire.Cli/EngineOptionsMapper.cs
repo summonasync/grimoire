@@ -26,6 +26,7 @@ internal static class EngineOptionsMapper
         DailyTimeZone = options.DailyTimeZone,
         PolicyMaxCount = options.PolicyMaxCount,
         PolicyMaxTotalChars = options.PolicyMaxTotalChars,
+        ReflectionDueThreshold = options.ReflectionDueThreshold,
         ReindexBatchSize = Math.Max(1, options.ReindexBatchSize),
     };
 }

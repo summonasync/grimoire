@@ -45,6 +45,7 @@ public sealed class EngineOptionsMapperTests : IDisposable
             DailyTimeZone = "Europe/Moscow",
             PolicyMaxCount = 5,
             PolicyMaxTotalChars = 900,
+            ReflectionDueThreshold = 20,
             RecencyHalfLifeDays = new RecencyHalfLifeOptions { Session = 1, Project = 7, Global = 60, Personal = 120 },
         }, "ainora-luna");
 
@@ -61,6 +62,7 @@ public sealed class EngineOptionsMapperTests : IDisposable
         options.DailyTimeZone.ShouldBe("Europe/Moscow");
         options.PolicyMaxCount.ShouldBe(5);
         options.PolicyMaxTotalChars.ShouldBe(900);
+        options.ReflectionDueThreshold.ShouldBe(20);
         options.RecencyHalfLives.SessionDays.ShouldBe(1);
         options.RecencyHalfLives.ProjectDays.ShouldBe(7);
         options.RecencyHalfLives.GlobalDays.ShouldBe(60);
@@ -216,5 +218,39 @@ public sealed class EngineOptionsMapperTests : IDisposable
 
         options.PolicyMaxCount.ShouldBe(7);
         options.PolicyMaxTotalChars.ShouldBe(1200);
+    }
+
+    [Fact]
+    public void ToEngineOptions_KeepsTheReflectionThresholdDefaultWhenTheKeyIsAbsent()
+    {
+        var options = EngineOptionsMapper.ToEngineOptions(new MemoryOptions(), TomeKey.DefaultTome);
+
+        options.ReflectionDueThreshold.ShouldBe(10);
+        new MemoryEngineOptions().ReflectionDueThreshold.ShouldBe(10);
+    }
+
+    [Fact]
+    public void Load_ReflectionDueKeyInAConfigFile_BindsByItsExactName()
+    {
+        var path = WriteConfig("""{ "memory": { "reflectionDueThreshold": 25 } }""");
+
+        var config = new ConfigLoader(path, EmptyEnvironment).Load();
+        var options = EngineOptionsMapper.ToEngineOptions(config.Memory, config.DefaultTome);
+
+        options.ReflectionDueThreshold.ShouldBe(25);
+    }
+
+    [Fact]
+    public void Load_ReflectionDueKeyFromTheEnvironment_ReachesTheEngineOptions()
+    {
+        var environment = new Dictionary<string, string>
+        {
+            ["GRIMOIRE_MEMORY__REFLECTIONDUETHRESHOLD"] = "4",
+        };
+
+        var config = new ConfigLoader(Path.Combine(_directory, "missing", "config.json"), environment).Load();
+        var options = EngineOptionsMapper.ToEngineOptions(config.Memory, config.DefaultTome);
+
+        options.ReflectionDueThreshold.ShouldBe(4);
     }
 }

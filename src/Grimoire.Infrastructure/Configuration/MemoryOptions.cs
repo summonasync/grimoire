@@ -27,4 +27,6 @@ public sealed record MemoryOptions
     public int PolicyMaxCount { get; init; } = 3;
 
     public int PolicyMaxTotalChars { get; init; } = 500;
+
+    public int ReflectionDueThreshold { get; init; } = 10;
 }
