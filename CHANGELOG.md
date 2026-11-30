@@ -10,12 +10,26 @@ this changelog; their content lives in git history.
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-30
+
 ### Added
 
 - Apache-2.0 license (`LICENSE`), superseding the MIT grant of 0.1.0–0.9.1
   (owner ruling 2026-11-20, carrier PR #41).
 - Community health files: `SECURITY.md`, `CONTRIBUTING.md`, issue and pull
   request templates.
+- Knowledge store (071): SQLite-backed knowledge records as the fourth face —
+  `kn_upsert`/`kn_top`/`kn_search`/`kn_get`/`kn_link`/`kn_outcome` MCP tools,
+  the `grimoire knowledge` CLI verb family, promote from memory facts with
+  provenance and a near-duplicate check, edges, confidence, and the console
+  knowledge page.
+- Learning loop v2 (072): outcome aggregates on knowledge records
+  (worked/failed counts computed on write, 071-era databases migrate in place),
+  the applicable-policy section in `memory_brief` (tag-based, own budget, never
+  crowds out facts), the `reflectionDue` threshold marker on the brief's
+  compaction section, supersede-candidate listing in `memory_compact_candidates`
+  and the read-only `grimoire reflection candidates` verb, and the reflection
+  ritual contract (`docs/reflection.md` + `skills/grimoire-reflection`).
 
 ## [0.9.1] — 2026-11-16
 
