@@ -8,8 +8,6 @@ public sealed class BriefService(
     IClock clock,
     MemoryEngineOptions? options = null)
 {
-    private const string PolicyTag = "policy";
-
     private const double NoSimilarity = 1.0;
 
     private const double NoScore = 0;
@@ -219,7 +217,7 @@ public sealed class BriefService(
         await foreach (var record in knowledge.EnumerateAsync(new KnowledgeListQuery
         {
             Domain = tome,
-            Tags = [PolicyTag],
+            Tags = [KnowledgeTags.Policy],
         }, cancellationToken))
         {
             records.Add(record);

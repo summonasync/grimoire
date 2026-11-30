@@ -567,6 +567,60 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
         records.Count.ShouldBe(2);
     }
 
+    [Fact]
+    public async Task Policy_ReturnsPolicyTaggedRecordsOfOneTomeWithTheirCounts()
+    {
+        var counted = await _store.SaveAsync(Input("Counted policy", "fails far above worked") with { Tags = ["policy"], Confidence = 0.8 }, CancellationToken.None);
+        var healthy = await _store.SaveAsync(Input("Healthy policy", "evenly outcomed") with { Tags = ["policy", "pins"] }, CancellationToken.None);
+        var otherTome = await _store.SaveAsync(Input("Other tome policy", "not this domain", domain: "env") with { Tags = ["policy"] }, CancellationToken.None);
+        var untagged = await _store.SaveAsync(Input("Untagged", "no policy tag"), CancellationToken.None);
+        await OutcomesAsync(counted.Id, ("Worked", 1), ("Failed", 4));
+        await OutcomesAsync(healthy.Id, ("Worked", 3), ("Failed", 1));
+        await OutcomesAsync(untagged.Id, ("Failed", 9));
+
+        var policy = await _store.PolicyAsync("dev", CancellationToken.None);
+
+        policy.Select(record => record.Id).ShouldBe([counted.Id, healthy.Id]);
+        policy.ShouldNotContain(record => record.Id == otherTome.Id);
+        var read = policy.Single(record => record.Id == counted.Id);
+        read.WorkedCount.ShouldBe(1);
+        read.FailedCount.ShouldBe(4);
+        read.Confidence.ShouldBe(0.8);
+        read.LastOutcomeAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Policy_OrdersWorstFailuresFirstThenConfidence()
+    {
+        var mild = await _store.SaveAsync(Input("Mild policy", "two failures") with { Tags = ["policy"] }, CancellationToken.None);
+        var harsh = await _store.SaveAsync(Input("Harsh policy", "five failures") with { Tags = ["policy"], Confidence = 0.4 }, CancellationToken.None);
+        var high = await _store.SaveAsync(Input("High confidence", "one failure each") with { Tags = ["policy"], Confidence = 0.95 }, CancellationToken.None);
+        await OutcomesAsync(mild.Id, ("Failed", 2));
+        await OutcomesAsync(harsh.Id, ("Failed", 5));
+        await OutcomesAsync(high.Id, ("Failed", 1));
+
+        var policy = await _store.PolicyAsync("dev", CancellationToken.None);
+
+        policy.Select(record => record.Id).ShouldBe([harsh.Id, mild.Id, high.Id]);
+    }
+
+    [Fact]
+    public async Task Policy_BlankDomain_Throws()
+    {
+        await Should.ThrowAsync<ArgumentException>(() => _store.PolicyAsync(" ", CancellationToken.None));
+    }
+
+    private async Task OutcomesAsync(Guid recordId, params (string Verdict, int Times)[] verdicts)
+    {
+        foreach (var (verdict, times) in verdicts)
+        {
+            for (var index = 0; index < times; index++)
+            {
+                await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = recordId, Verdict = verdict, Actor = Actor }, CancellationToken.None);
+            }
+        }
+    }
+
     private async Task<List<KnowledgeRecord>> Collect(KnowledgeListQuery query)
     {
         var records = new List<KnowledgeRecord>();

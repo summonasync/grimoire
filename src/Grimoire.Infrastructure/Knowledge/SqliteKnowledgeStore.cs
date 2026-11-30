@@ -40,6 +40,14 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         LIMIT $limit;
         """;
 
+    private const string PolicySql = $"""
+        SELECT {RecordColumns}
+        FROM knowledge_records AS r
+        WHERE r.domain = $domain
+          AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE json_each.value = $tag)
+        ORDER BY r.failed_count DESC, r.confidence DESC, r.rowid DESC;
+        """;
+
     private const string SourceSql = $"""
         SELECT {RecordColumns}
         FROM knowledge_records AS r
@@ -217,6 +225,23 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         await using var command = Command(connection, TopSql);
         Bind(command, "$domain", query.Domain);
         Bind(command, "$limit", query.Limit > 0 ? query.Limit : KnowledgeSearchQuery.DefaultLimit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var records = new List<KnowledgeRecord>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            records.Add(KnowledgeRowMapper.Record(reader));
+        }
+
+        return records;
+    }
+
+    public async Task<IReadOnlyList<KnowledgeRecord>> PolicyAsync(string domain, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(domain);
+        await using var connection = Open();
+        await using var command = Command(connection, PolicySql);
+        Bind(command, "$domain", domain);
+        Bind(command, "$tag", KnowledgeTags.Policy);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var records = new List<KnowledgeRecord>();
         while (await reader.ReadAsync(cancellationToken))

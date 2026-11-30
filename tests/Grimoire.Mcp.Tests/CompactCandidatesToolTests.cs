@@ -78,6 +78,79 @@ public sealed class CompactCandidatesToolTests
         result.Payload().GetProperty("groups").GetArrayLength().ShouldBe(0);
     }
 
+    [Fact]
+    public async Task CompactCandidates_FailingPolicyRecords_SurfaceAsSupersedeCandidates()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var failing = await SavePolicy(session, "retry the flaky deploy", confidence: 0.8);
+        var healthy = await SavePolicy(session, "pin the LTS runtime", confidence: 0.9);
+        await Outcomes(session, failing.Id, ("Worked", 1), ("Failed", 4));
+        await Outcomes(session, healthy.Id, ("Worked", 3), ("Failed", 1));
+
+        var result = await session.Client.CallToolAsync("memory_compact_candidates", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var policy = result.Payload().GetProperty("policy");
+        policy.GetArrayLength().ShouldBe(1);
+        var row = policy[0];
+        row.GetProperty("id").GetGuid().ShouldBe(failing.Id);
+        row.GetProperty("title").GetString().ShouldBe("retry the flaky deploy");
+        row.GetProperty("workedCount").GetInt32().ShouldBe(1);
+        row.GetProperty("failedCount").GetInt32().ShouldBe(4);
+        row.GetProperty("confidence").GetDouble().ShouldBe(0.8);
+    }
+
+    [Fact]
+    public async Task CompactCandidates_HealthyOrAbsentPolicy_KeepsThePayloadFreeOfTheSection()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var stale = session.Clock.UtcNow.AddDays(-30);
+        float[] firstCluster = [1f, 0.05f, 0];
+        float[] secondCluster = [1f, 0.05f, 0.05f];
+        await session.Store.UpsertAsync(
+            Journal(Guid.NewGuid(), "cluster mate one", stale), firstCluster, CancellationToken.None);
+        await session.Store.UpsertAsync(
+            Journal(Guid.NewGuid(), "cluster mate two", stale), secondCluster, CancellationToken.None);
+        var healthy = await SavePolicy(session, "healthy policy", confidence: 0.9);
+        await Outcomes(session, healthy.Id, ("Worked", 3), ("Failed", 1));
+
+        var result = await session.Client.CallToolAsync("memory_compact_candidates", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var payload = result.Payload();
+        payload.GetProperty("groups").GetArrayLength().ShouldBe(1);
+        result.Text().ShouldNotContain("policy");
+    }
+
+    private static async Task<KnowledgeRecord> SavePolicy(McpTestSession session, string title, double confidence)
+    {
+        return await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = McpTestSession.ClientActor,
+            Title = title,
+            Body = $"{title} - a policy record living in the knowledge store.",
+            Tags = ["policy"],
+            Confidence = confidence,
+            Actor = MemoryActor.Human,
+        }, CancellationToken.None);
+    }
+
+    private static async Task Outcomes(
+        McpTestSession session,
+        Guid recordId,
+        params (string Verdict, int Times)[] verdicts)
+    {
+        foreach (var (verdict, times) in verdicts)
+        {
+            for (var index = 0; index < times; index++)
+            {
+                await session.Knowledge.AddOutcomeAsync(
+                    new KnowledgeOutcomeInput { RecordId = recordId, Verdict = verdict, Actor = MemoryActor.Human },
+                    CancellationToken.None);
+            }
+        }
+    }
+
     private static MemoryRecord Journal(Guid id, string content, DateTimeOffset accessed)
     {
         return new MemoryRecord

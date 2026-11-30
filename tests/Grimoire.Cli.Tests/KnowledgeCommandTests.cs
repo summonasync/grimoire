@@ -173,13 +173,18 @@ public sealed class KnowledgeCommandTests : IDisposable
         var code = await _host.RunAsync("knowledge", "top", "dev");
 
         code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
-        var table = _host.Output.ToString();
-        table.ShouldContain("ok");
-        table.ShouldContain("fail");
-        var countedRow = table.Split('\n').Single(line => line.Contains("counted fact"));
-        countedRow.ShouldContain(" 1 ");
-        var plainRow = table.Split('\n').Single(line => line.Contains("plain fact"));
-        plainRow.ShouldContain(" 0 ");
+        var table = _host.Output.ToString().Split('\n');
+        var header = Cells(table[0]);
+        var okColumn = Array.IndexOf(header, "ok");
+        var failColumn = Array.IndexOf(header, "fail");
+        okColumn.ShouldBeGreaterThan(0);
+        failColumn.ShouldBeGreaterThan(okColumn);
+        var countedRow = Cells(table.Single(line => line.Contains("counted fact")));
+        countedRow[okColumn].ShouldBe("1");
+        countedRow[failColumn].ShouldBe("1");
+        var plainRow = Cells(table.Single(line => line.Contains("plain fact")));
+        plainRow[okColumn].ShouldBe("0");
+        plainRow[failColumn].ShouldBe("0");
     }
 
     [Fact]
@@ -334,6 +339,9 @@ public sealed class KnowledgeCommandTests : IDisposable
 
         code.ShouldBe(ExitCodes.Usage);
     }
+
+    private static string[] Cells(string line) =>
+        System.Text.RegularExpressions.Regex.Split(line.TrimEnd('\r'), @"\s{2,}");
 
     private async Task<KnowledgeRecord> Save(
         string title,

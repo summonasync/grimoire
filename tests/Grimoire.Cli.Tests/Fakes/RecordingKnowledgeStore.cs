@@ -145,6 +145,20 @@ internal sealed class RecordingKnowledgeStore(FakeClock clock) : IKnowledgeStore
         return Task.FromResult<IReadOnlyList<KnowledgeRecord>>(records);
     }
 
+    public List<string> PolicyQueries { get; } = [];
+
+    public Task<IReadOnlyList<KnowledgeRecord>> PolicyAsync(string domain, CancellationToken cancellationToken)
+    {
+        PolicyQueries.Add(domain);
+        var records = _records.Values
+            .Where(record => record.Domain == domain)
+            .Where(record => record.Tags.Contains(KnowledgeTags.Policy))
+            .OrderByDescending(record => record.FailedCount)
+            .ThenByDescending(record => record.Confidence)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<KnowledgeRecord>>(records);
+    }
+
     public Task<KnowledgeEdge> LinkAsync(KnowledgeEdgeInput edge, CancellationToken cancellationToken)
     {
         var missing = new[] { edge.FromId, edge.ToId }

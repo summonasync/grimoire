@@ -79,6 +79,14 @@ public sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
     public Task<IReadOnlyList<KnowledgeRecord>> TopAsync(KnowledgeTopQuery query, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<KnowledgeRecord>>([]);
 
+    public Task<IReadOnlyList<KnowledgeRecord>> PolicyAsync(string domain, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<KnowledgeRecord>>(_records.Values
+            .Where(record => record.Domain == domain)
+            .Where(record => record.Tags.Contains(KnowledgeTags.Policy))
+            .OrderByDescending(record => record.FailedCount)
+            .ThenByDescending(record => record.Confidence)
+            .ToList());
+
     public Task<KnowledgeEdge> LinkAsync(KnowledgeEdgeInput edge, CancellationToken cancellationToken) =>
         Task.FromResult(new KnowledgeEdge
         {

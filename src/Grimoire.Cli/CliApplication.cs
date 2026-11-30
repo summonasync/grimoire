@@ -106,6 +106,7 @@ internal static class CliApplication
             "recall" => new Commands.RecallCommand(env).RunAsync(invocation, config, services, cancellationToken),
             "list" => new Commands.ListCommand(env).RunAsync(invocation, config, services, cancellationToken),
             "knowledge" => new Commands.KnowledgeCommand(env).RunAsync(invocation, config, services, cancellationToken),
+            "reflection" => new Commands.ReflectionCommand(env).RunAsync(invocation, config, services, cancellationToken),
             "report" => new Commands.ReportCommand(env).RunAsync(invocation, config, services, cancellationToken),
             "brief" => new Commands.BriefCommand(env).RunAsync(invocation, config, services, cancellationToken),
             "scry" => new Commands.ScryCommand(env).RunAsync(invocation, config, services, cancellationToken),

@@ -253,6 +253,15 @@ internal static class CommandCatalog
         },
         new CommandSpec
         {
+            Name = "reflection",
+            Summary = "List reflection candidates for one tome: stale journal clusters due for distillation plus " +
+                      "policy knowledge flagged by failing outcomes as supersede-worthy. Read-only - the door lists, " +
+                      "you decide; supersede itself stays a manual memory_remember with supersedes.",
+            Syntax = "reflection candidates",
+            Flags = [Tome],
+        },
+        new CommandSpec
+        {
             Name = "forget",
             Summary = "Tombstone a memory by id or by its best query match.",
             Syntax = "forget <id|query>",
