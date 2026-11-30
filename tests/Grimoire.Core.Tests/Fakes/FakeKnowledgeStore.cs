@@ -11,6 +11,8 @@ public sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
 
     public Exception? SaveFailure { get; set; }
 
+    public void Seed(KnowledgeRecord record) => _records[record.Id] = record;
+
     public Task<KnowledgeRecord> SaveAsync(KnowledgeRecordInput input, CancellationToken cancellationToken)
     {
         if (SaveFailure is not null)

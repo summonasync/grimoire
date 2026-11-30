@@ -613,6 +613,20 @@ public sealed class BriefToolTests
         LastAccessedAt = created,
     };
 
+    private static async Task<Guid> SeedPolicyAsync(McpTestSession session, string body, double confidence = 0.9)
+    {
+        var saved = await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = McpTestSession.ClientActor,
+            Title = "gate rule",
+            Body = body,
+            Tags = ["policy"],
+            Confidence = confidence,
+            Actor = MemoryActor.Agent("medivh", "claude"),
+        }, CancellationToken.None);
+        return saved.Id;
+    }
+
     private static async Task<Guid> RememberFactAsync(McpTestSession session, string content)
     {
         var result = await session.Client.CallToolAsync("memory_remember", new Dictionary<string, object?>
@@ -1038,6 +1052,126 @@ public sealed class BriefToolTests
         daily.GetProperty("description").GetString()!.ShouldContain("grouped by actor");
         schema.TryGetProperty("required", out _).ShouldBeFalse(
             "memory_brief requires nothing, the new daily param included");
+    }
+
+    [Fact]
+    public async Task Brief_PolicyTaggedKnowledge_RendersTheSectionWithTheNoteAndCounts()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var record = await SeedPolicyAsync(session, "ship behind the gate script");
+        await session.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput
+        {
+            RecordId = record,
+            Verdict = "Worked",
+            Actor = MemoryActor.Agent("medivh", "claude"),
+        }, CancellationToken.None);
+        await session.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput
+        {
+            RecordId = record,
+            Verdict = "Failed",
+            Actor = MemoryActor.Agent("medivh", "claude"),
+        }, CancellationToken.None);
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var policy = result.Payload().GetProperty("policy");
+        policy.GetProperty("state").GetString().ShouldBe("Populated");
+        policy.GetProperty("note").GetString().ShouldNotBeNull().ShouldContain("policy");
+        var item = policy.GetProperty("items")[0];
+        item.GetProperty("memoryId").GetGuid().ShouldBe(record);
+        item.GetProperty("title").GetString().ShouldBe("gate rule");
+        item.GetProperty("body").GetString().ShouldBe("ship behind the gate script");
+        item.GetProperty("truncated").GetBoolean().ShouldBeFalse();
+        item.GetProperty("confidence").GetDouble().ShouldBe(0.9);
+        item.GetProperty("workedCount").GetInt32().ShouldBe(1);
+        item.GetProperty("failedCount").GetInt32().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Brief_PolicyTaggedRecordOutsideTheTomeAndTag_StaysOutOfTheSection()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        await SeedPolicyAsync(session, "own tome gate rule");
+        await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = "another-tome",
+            Title = "foreign rule",
+            Body = "ship behind the foreign gate",
+            Tags = ["policy"],
+            Actor = MemoryActor.Agent("medivh", "claude"),
+        }, CancellationToken.None);
+        await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = McpTestSession.ClientActor,
+            Title = "untagged rule",
+            Body = "ship behind the untagged gate",
+            Tags = ["release"],
+            Actor = MemoryActor.Agent("medivh", "claude"),
+        }, CancellationToken.None);
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var items = result.Payload().GetProperty("policy").GetProperty("items");
+        items.GetArrayLength().ShouldBe(1);
+        items[0].GetProperty("title").GetString().ShouldBe("gate rule");
+    }
+
+    [Fact]
+    public async Task Brief_PolicyOverItsPurse_IsNamedInOmittedAndTheDigestAppendsItAfterDaily()
+    {
+        var engineOptions = new MemoryEngineOptions
+        {
+            BriefDailyMaxTotalChars = 20,
+            PolicyMaxTotalChars = 20,
+            DailyTimeZone = "Europe/Moscow",
+        };
+        await using var session = await McpTestSession.StartAsync(engineOptions: engineOptions);
+        await SeedDailyAsync(session, new string('d', 40), BriefClockInstant, "medivh", "claude");
+        await SeedPolicyAsync(session, new string('p', 60));
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>
+        {
+            ["daily"] = true,
+        });
+
+        result.ShouldSucceed();
+        var payload = result.Payload();
+        var omitted = payload.GetProperty("omitted").EnumerateArray()
+            .Select(value => value.GetString())
+            .ToArray();
+        omitted.ShouldContain("policy", customMessage: "the over-purse policy section must be named in omitted");
+        omitted.Last().ShouldBe("policy");
+
+        var policy = payload.GetProperty("policy");
+        policy.GetProperty("state").GetString().ShouldBe("Omitted");
+        policy.GetProperty("items").GetArrayLength().ShouldBe(0);
+        policy.GetProperty("note").GetString().ShouldNotBeNull();
+
+        var digest = payload.GetProperty("omissionDigest");
+        digest.EnumerateObject()
+            .Select(section => section.Name)
+            .ShouldBe(["daily", "policy"], customMessage:
+                "policy must append after daily and never reshuffle the fixed digest order");
+        digest.GetProperty("policy").GetProperty("dropped")[0].GetProperty("reason").GetString().ShouldBe("SectionBudget");
+    }
+
+    [Fact]
+    public async Task Brief_TomeWithoutPolicyRecords_CarriesNoPolicyKeyAtAll()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        await session.Client.CallToolAsync("memory_remember", new Dictionary<string, object?>
+        {
+            ["content"] = "a plain fact, no policy anywhere",
+            ["scope"] = "Global",
+            ["kind"] = "Fact",
+        });
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        result.Payload().TryGetProperty("policy", out _).ShouldBeFalse();
     }
 
     private static readonly DateTimeOffset BriefClockInstant = new(2026, 10, 17, 12, 0, 0, TimeSpan.Zero);

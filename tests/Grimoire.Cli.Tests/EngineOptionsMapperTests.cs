@@ -43,6 +43,8 @@ public sealed class EngineOptionsMapperTests : IDisposable
             ReindexBatchSize = 128,
             DailyTag = "field-notes",
             DailyTimeZone = "Europe/Moscow",
+            PolicyMaxCount = 5,
+            PolicyMaxTotalChars = 900,
             RecencyHalfLifeDays = new RecencyHalfLifeOptions { Session = 1, Project = 7, Global = 60, Personal = 120 },
         }, "ainora-luna");
 
@@ -57,6 +59,8 @@ public sealed class EngineOptionsMapperTests : IDisposable
         options.ReindexBatchSize.ShouldBe(128);
         options.DailyTag.ShouldBe("field-notes");
         options.DailyTimeZone.ShouldBe("Europe/Moscow");
+        options.PolicyMaxCount.ShouldBe(5);
+        options.PolicyMaxTotalChars.ShouldBe(900);
         options.RecencyHalfLives.SessionDays.ShouldBe(1);
         options.RecencyHalfLives.ProjectDays.ShouldBe(7);
         options.RecencyHalfLives.GlobalDays.ShouldBe(60);
@@ -173,5 +177,44 @@ public sealed class EngineOptionsMapperTests : IDisposable
         var options = EngineOptionsMapper.ToEngineOptions(new MemoryOptions { ReindexBatchSize = 0 }, TomeKey.DefaultTome);
 
         options.ReindexBatchSize.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ToEngineOptions_KeepsThePolicyPurseDefaultsWhenTheKeysAreAbsent()
+    {
+        var options = EngineOptionsMapper.ToEngineOptions(new MemoryOptions(), TomeKey.DefaultTome);
+
+        options.PolicyMaxCount.ShouldBe(3);
+        options.PolicyMaxTotalChars.ShouldBe(500);
+        new MemoryEngineOptions().PolicyMaxCount.ShouldBe(3);
+        new MemoryEngineOptions().PolicyMaxTotalChars.ShouldBe(500);
+    }
+
+    [Fact]
+    public void Load_PolicyKeysInAConfigFile_BindByTheirExactNames()
+    {
+        var path = WriteConfig("""{ "memory": { "policyMaxCount": 5, "policyMaxTotalChars": 900 } }""");
+
+        var config = new ConfigLoader(path, EmptyEnvironment).Load();
+        var options = EngineOptionsMapper.ToEngineOptions(config.Memory, config.DefaultTome);
+
+        options.PolicyMaxCount.ShouldBe(5);
+        options.PolicyMaxTotalChars.ShouldBe(900);
+    }
+
+    [Fact]
+    public void Load_PolicyKeysFromTheEnvironment_ReachTheEngineOptions()
+    {
+        var environment = new Dictionary<string, string>
+        {
+            ["GRIMOIRE_MEMORY__POLICYMAXCOUNT"] = "7",
+            ["GRIMOIRE_MEMORY__POLICYMAXTOTALCHARS"] = "1200",
+        };
+
+        var config = new ConfigLoader(Path.Combine(_directory, "missing", "config.json"), environment).Load();
+        var options = EngineOptionsMapper.ToEngineOptions(config.Memory, config.DefaultTome);
+
+        options.PolicyMaxCount.ShouldBe(7);
+        options.PolicyMaxTotalChars.ShouldBe(1200);
     }
 }

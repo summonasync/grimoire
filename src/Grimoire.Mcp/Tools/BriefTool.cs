@@ -72,6 +72,7 @@ internal sealed class BriefTool(BriefService brief, IMemoryStore store, MemoryAc
                 Journal = ToItemsSection(result.JournalState, result.Journal, ToJournalItem),
                 Daily = daily == true ? ToDailySection(result) : null,
                 Tomes = ToTomesSection(result),
+                Policy = ToPolicySection(result),
                 Omitted = [.. result.Omitted.Select(ToSectionName)],
                 OmissionDigest = ToOmissionDigest(result.OmissionDigest),
                 Hint = IsEmpty(result) ? $"{StartupContract} {EmptyTomeHint}" : StartupContract,
@@ -83,6 +84,32 @@ internal sealed class BriefTool(BriefService brief, IMemoryStore store, MemoryAc
 
     private static BriefCompactionSection? ToCompactionSection(BriefCompactionDue? due) =>
         due is null ? null : new BriefCompactionSection { PendingEntries = due.PendingEntries };
+
+    private const string PolicyNote =
+        "applicable policy for this tome: knowledge records tagged 'policy', top by confidence then recency";
+
+    // A tome with no policy records carries no policy key at all, so a payload that never held one
+    // stays byte-identical; the note rides the section and explains its source to the reader.
+    private static BriefPolicySection? ToPolicySection(BriefResult result) =>
+        result.PolicyState is null
+            ? null
+            : new BriefPolicySection
+            {
+                Note = PolicyNote,
+                State = result.PolicyState.Value,
+                Items = [.. (result.PolicyItems ?? []).Select(ToPolicyItem)],
+            };
+
+    private static BriefPolicyItem ToPolicyItem(BriefPolicyEntry entry) => new()
+    {
+        MemoryId = entry.Id,
+        Title = entry.Title,
+        Body = entry.Body,
+        Truncated = entry.Truncated,
+        Confidence = entry.Confidence,
+        WorkedCount = entry.WorkedCount,
+        FailedCount = entry.FailedCount,
+    };
 
     private static BriefDailySection ToDailySection(BriefResult result) => new()
     {
@@ -266,6 +293,7 @@ internal sealed class BriefTool(BriefService brief, IMemoryStore store, MemoryAc
         BriefSection.Journal => "journal",
         BriefSection.Tomes => "tomes",
         BriefSection.Daily => "daily",
+        BriefSection.Policy => "policy",
         _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown brief section."),
     };
 }

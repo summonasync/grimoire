@@ -4,9 +4,12 @@ public sealed class BriefService(
     IMemoryStore store,
     PersonaService persona,
     ITomeManifestStore manifests,
+    IKnowledgeStore knowledge,
     IClock clock,
     MemoryEngineOptions? options = null)
 {
+    private const string PolicyTag = "policy";
+
     private const double NoSimilarity = 1.0;
 
     private const double NoScore = 0;
@@ -146,6 +149,33 @@ public sealed class BriefService(
             ? BriefSectionState.Empty
             : Fit(BriefSection.Tomes, tomes.Items.Sum(row => row.Key.Length + row.Description.Length + row.CreatedBy.Length));
 
+        // Policy rides its own purse and never touches `remaining`, so however much it spends, the facts
+        // walk above and everything after it see the same budget they would see without the section.
+        var policyEntries = await CollectPolicyAsync(tome, cancellationToken);
+        var keptPolicy = new List<BriefPolicyEntry>(policyEntries.Count);
+        var budgetPolicy = new List<BriefPolicyEntry>();
+        var policyRemaining = Math.Max(0, _options.PolicyMaxTotalChars);
+        foreach (var entry in policyEntries)
+        {
+            if (entry.Body.Length <= policyRemaining)
+            {
+                keptPolicy.Add(entry);
+                policyRemaining -= entry.Body.Length;
+            }
+            else
+            {
+                budgetPolicy.Add(entry);
+            }
+        }
+
+        var policyState = policyEntries.Count == 0
+            ? (BriefSectionState?)null
+            : keptPolicy.Count > 0 ? BriefSectionState.Populated : BriefSectionState.Omitted;
+        if (policyState == BriefSectionState.Omitted)
+        {
+            omitted.Add(BriefSection.Policy);
+        }
+
         // Persona and tomes can also fall out of budget, and they keep their existing faces: the section
         // name in `omitted` and, for tomes, `TomesMore`. Neither is a set of memory records with ids the
         // reader can recall by, so no digest line can name what fell out of them.
@@ -154,6 +184,7 @@ public sealed class BriefService(
             TombstoneOmissions(tombstonesState, tombstones, tombstonesDropped),
             JournalOmissions(journalState, journal, journalDropped, scopes),
             dailyDropped,
+            PolicyOmissions(budgetPolicy),
             _options);
 
         return new BriefResult
@@ -173,12 +204,68 @@ public sealed class BriefService(
             DailyState = dailyFound ? BriefSectionState.Populated : BriefSectionState.Empty,
             DailyGroups = dailyGroups,
             DailyMore = dailyMore,
+            PolicyState = policyState,
+            PolicyItems = policyState is null ? null : keptPolicy,
             Omitted = omitted,
             OmissionDigest = digest,
             CompactionDue = await compactionDue,
             Warnings = warnings,
         };
     }
+
+    internal async Task<IReadOnlyList<BriefPolicyEntry>> CollectPolicyAsync(string tome, CancellationToken cancellationToken)
+    {
+        var records = new List<KnowledgeRecord>();
+        await foreach (var record in knowledge.EnumerateAsync(new KnowledgeListQuery
+        {
+            Domain = tome,
+            Tags = [PolicyTag],
+        }, cancellationToken))
+        {
+            records.Add(record);
+        }
+
+        return records
+            .OrderByDescending(record => record.Confidence)
+            .ThenByDescending(record => record.UpdatedAt)
+            .ThenBy(record => record.Id)
+            .Take(Math.Max(0, _options.PolicyMaxCount))
+            .Select(PolicyEntry)
+            .ToArray();
+    }
+
+    // The body cap is the section purse itself: a rule longer than the whole section could carry is cut
+    // to exactly that width, while the never-truncate floor below still wins for a body it covers — which
+    // is why a floor-covered body can overshoot the purse and land in the digest instead.
+    private BriefPolicyEntry PolicyEntry(KnowledgeRecord record)
+    {
+        var truncated = Cuts(record.Body.Length, _options.PolicyMaxTotalChars);
+        return new BriefPolicyEntry
+        {
+            Id = record.Id,
+            Title = record.Title,
+            Body = truncated ? record.Body[.._options.PolicyMaxTotalChars] : record.Body,
+            Truncated = truncated,
+            Confidence = record.Confidence,
+            WorkedCount = record.WorkedCount,
+            FailedCount = record.FailedCount,
+            UpdatedAt = record.UpdatedAt,
+        };
+    }
+
+    // Score carries confidence and Stamp the record's UpdatedAt so the digest re-sorts on the same
+    // keys the section itself declared, instead of inheriting the purse-walk order.
+    private static IReadOnlyList<BriefOmissionLine> PolicyOmissions(IReadOnlyList<BriefPolicyEntry> dropped) =>
+    [
+        .. from entry in dropped
+           select new BriefOmissionLine(
+               entry.Id,
+               entry.Body,
+               NoGroup,
+               entry.Confidence,
+               entry.UpdatedAt,
+               BriefOmissionReason.SectionBudget)
+    ];
 
     private IReadOnlyList<BriefOmissionLine> FactOmissions(
         IReadOnlyList<BriefFact> budgetDropped,

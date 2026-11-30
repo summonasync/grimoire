@@ -16,6 +16,8 @@ internal sealed record BriefView
 
     public BriefTomesSection? Tomes { get; init; }
 
+    public BriefPolicySection? Policy { get; init; }
+
     public required IReadOnlyList<string> Omitted { get; init; }
 
     public IReadOnlyDictionary<string, BriefDigestSection>? OmissionDigest { get; init; }

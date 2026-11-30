@@ -34,6 +34,12 @@ public sealed record BriefResult
 
     public int DailyMore { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BriefSectionState? PolicyState { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<BriefPolicyEntry>? PolicyItems { get; init; }
+
     public required IReadOnlyList<BriefSection> Omitted { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

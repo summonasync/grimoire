@@ -38,7 +38,7 @@ internal static class ToolCatalog
         var persona = new PersonaService(store, embeddings, clock);
         var manifestStore = Require<ITomeManifestStore>(services);
         var manifests = new TomeManifestService(manifestStore, clock);
-        var brief = new BriefService(store, persona, manifestStore, clock, engineOptions);
+        var brief = new BriefService(store, persona, manifestStore, knowledge, clock, engineOptions);
         var digests = new DigestService(store, embeddings, clock, engineOptions);
         var corrections = new CorrectionService(store, clock, engineOptions);
         var callerPaths = Require<ICallerPathProvider>(services);

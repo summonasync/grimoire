@@ -58,6 +58,10 @@ public sealed record MemoryEngineOptions
 
     public int BriefDailyMaxTotalChars { get; init; } = 6000;
 
+    public int PolicyMaxCount { get; init; } = 3;
+
+    public int PolicyMaxTotalChars { get; init; } = 500;
+
     public double DigestSimilarityThreshold { get; init; } = 0.60;
 
     public int DigestRecentCap { get; init; } = 10;
