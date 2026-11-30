@@ -43,4 +43,55 @@ public sealed class ToolResultsTests
         message.ShouldContain("run `grimoire reindex`");
         message.ShouldNotContain("Exception");
     }
+
+    [Fact]
+    public async Task ExecuteAsync_MissingKnowledgeRecord_MapsToRecordNotFound()
+    {
+        var missing = Guid.NewGuid();
+
+        var result = await ToolResults.ExecuteAsync(
+            _ => throw new KnowledgeRecordNotFoundException(missing),
+            CancellationToken.None);
+
+        result.IsError.ShouldBe(true);
+        var (code, message, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.RecordNotFound);
+        param.ShouldBe("id");
+        message.ShouldContain(missing.ToString());
+        message.ShouldContain("kn_search");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DanglingKnowledgeReference_MapsToRecordNotFound()
+    {
+        var ghost = Guid.NewGuid();
+
+        var result = await ToolResults.ExecuteAsync(
+            _ => throw new KnowledgeDanglingReferenceException($"Knowledge edge endpoints do not exist: {ghost}"),
+            CancellationToken.None);
+
+        result.IsError.ShouldBe(true);
+        var (code, message, _) = result.Error();
+        code.ShouldBe(ToolErrorCodes.RecordNotFound);
+        message.ShouldContain(ghost.ToString());
+        message.ShouldNotContain("Exception");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ConcurrentKnowledgeWrite_MapsToWriteConflict()
+    {
+        var id = Guid.NewGuid();
+
+        var result = await ToolResults.ExecuteAsync(
+            _ => throw new KnowledgeConcurrentWriteException(id, new InvalidOperationException("PK collision")),
+            CancellationToken.None);
+
+        result.IsError.ShouldBe(true);
+        var (code, message, param) = result.Error();
+        code.ShouldBe(ToolErrorCodes.WriteConflict);
+        param.ShouldBe("id");
+        message.ShouldContain(id.ToString());
+        message.ShouldContain("retry");
+        message.ShouldNotContain("Exception");
+    }
 }

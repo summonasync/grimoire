@@ -50,6 +50,7 @@ internal static class TestServices
             sp.GetRequiredService<IEmbeddingProvider>(),
             sp.GetRequiredService<MemoryEngineOptions>().ReindexBatchSize));
         services.AddSingleton<IMemoryStore>(store);
+        services.AddSingleton<IKnowledgeStore>(new RecordingKnowledgeStore(clock));
         services.AddSingleton<ITomeManifestStore>(manifests ?? new FakeTomeManifestStore());
         services.AddSingleton<ISessionRegistry>(sp => new QdrantSessionStore(
             sp.GetRequiredService<IQdrantVectorDb>(),

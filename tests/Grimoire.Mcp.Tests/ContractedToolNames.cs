@@ -4,6 +4,12 @@ internal static class ContractedToolNames
 {
     public static readonly string[] All =
     [
+        "kn_get",
+        "kn_link",
+        "kn_outcome",
+        "kn_search",
+        "kn_top",
+        "kn_upsert",
         "memory_brief",
         "memory_compact_candidates",
         "memory_digest",

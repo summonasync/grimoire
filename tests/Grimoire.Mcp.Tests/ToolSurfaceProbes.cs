@@ -187,6 +187,67 @@ internal static class ToolSurfaceProbes
             ["description"] = "snapshot probe tome manifests",
         });
 
+        var knowledgeFact = await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = "probe-tome",
+            Title = "snapshot probe knowledge fact",
+            Body = "Knowledge facts live in SQLite, ranked by confidence and recency.",
+            Tags = ["probe"],
+            Source = "memory://0198e5e6-1a2b-4c3d-8e9f-2b3c4d5e6f70",
+            Confidence = 0.9,
+            Actor = MemoryActor.Human,
+        }, CancellationToken.None);
+        var knowledgeSibling = await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = "probe-tome",
+            Title = "snapshot probe knowledge sibling",
+            Body = "A second fact so top and search have company.",
+            Tags = ["probe"],
+            Confidence = 0.4,
+            Actor = MemoryActor.Agent("probe-alias", "probe-vendor"),
+        }, CancellationToken.None);
+
+        await Probe(session, probes, "kn_top", new Dictionary<string, object?>
+        {
+            ["tome"] = "probe-tome",
+        });
+
+        await Probe(session, probes, "kn_search", new Dictionary<string, object?>
+        {
+            ["query"] = "knowledge",
+            ["tome"] = "probe-tome",
+        });
+
+        await Probe(session, probes, "kn_upsert", new Dictionary<string, object?>
+        {
+            ["id"] = knowledgeFact.Id.ToString(),
+            ["title"] = "snapshot probe knowledge fact",
+            ["body"] = "Knowledge facts live in SQLite; the rewrite bumps the version.",
+            ["tome"] = "probe-tome",
+            ["tags"] = new[] { "probe" },
+            ["confidence"] = 0.95,
+            ["source"] = "memory://0198e5e6-1a2b-4c3d-8e9f-2b3c4d5e6f70",
+        });
+
+        await Probe(session, probes, "kn_link", new Dictionary<string, object?>
+        {
+            ["fromId"] = knowledgeFact.Id.ToString(),
+            ["toId"] = knowledgeSibling.Id.ToString(),
+            ["relation"] = "supports",
+        });
+
+        await Probe(session, probes, "kn_outcome", new Dictionary<string, object?>
+        {
+            ["id"] = knowledgeFact.Id.ToString(),
+            ["verdict"] = "Worked",
+            ["note"] = "applied while shipping the probe",
+        });
+
+        await Probe(session, probes, "kn_get", new Dictionary<string, object?>
+        {
+            ["id"] = knowledgeFact.Id.ToString(),
+        });
+
         return probes;
     }
 

@@ -168,10 +168,87 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
     {
         var ghost = Guid.NewGuid();
 
-        var rejection = await Should.ThrowAsync<KnowledgeDanglingReferenceException>(() =>
+        var rejection = await Should.ThrowAsync<KnowledgeRecordNotFoundException>(() =>
             _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = ghost, Verdict = "worked", Actor = Actor }, CancellationToken.None));
 
         rejection.Message.ShouldContain(ghost.ToString());
+    }
+
+    [Fact]
+    public async Task Link_SameTripleTwice_ReturnsTheExistingEdge()
+    {
+        var from = await _store.SaveAsync(Input("First", "first body"), CancellationToken.None);
+        var to = await _store.SaveAsync(Input("Second", "second body"), CancellationToken.None);
+        var edge = new KnowledgeEdgeInput { FromId = from.Id, ToId = to.Id, Relation = "supports", Actor = Actor };
+
+        var first = await _store.LinkAsync(edge, CancellationToken.None);
+        var second = await _store.LinkAsync(edge, CancellationToken.None);
+
+        second.Id.ShouldBe(first.Id);
+        (await _store.GetEdgesAsync(from.Id, CancellationToken.None)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Top_RanksByConfidenceThenRecency_InsideOneDomain()
+    {
+        var low = await _store.SaveAsync(Input("Low confidence", "body", confidence: 0.2), CancellationToken.None);
+        var high = await _store.SaveAsync(Input("High confidence", "body", confidence: 0.9), CancellationToken.None);
+        var otherDomain = await _store.SaveAsync(Input("Other tome", "body", domain: "env", confidence: 1.0), CancellationToken.None);
+        _clock.Advance(TimeSpan.FromHours(1));
+        var fresh = await _store.SaveAsync(Input("Fresh middling", "body", confidence: 0.6), CancellationToken.None);
+
+        var top = await _store.TopAsync(new KnowledgeTopQuery { Domain = "dev" }, CancellationToken.None);
+
+        top.Select(record => record.Id).ShouldBe([high.Id, fresh.Id, low.Id]);
+        top.ShouldNotContain(record => record.Id == otherDomain.Id);
+    }
+
+    [Fact]
+    public async Task Top_Limit_CapsResults()
+    {
+        foreach (var index in Enumerable.Range(0, 3))
+        {
+            await _store.SaveAsync(Input($"Top note {index}", "body"), CancellationToken.None);
+        }
+
+        (await _store.TopAsync(new KnowledgeTopQuery { Domain = "dev", Limit = 2 }, CancellationToken.None))
+            .Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Save_RewriteCollisionOnTheSameVersion_TypesTheConflict()
+    {
+        var saved = await _store.SaveAsync(Input("Contested record", "first body"), CancellationToken.None);
+        await using (var connection = new SqliteConnection($"Data Source={_databasePath}"))
+        {
+            connection.Open();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO knowledge_record_versions (record_id, version, title, body, tags, actor_alias, actor_vendor, saved_at)
+                VALUES ($record_id, 1, 'sabotaged', 'another writer already stored version 1', '[]', 'rival', NULL, '2026-11-30T00:00:00.0000000+00:00');
+                """;
+            command.Parameters.AddWithValue("$record_id", saved.Id.ToString());
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var rejection = await Should.ThrowAsync<KnowledgeConcurrentWriteException>(() =>
+            _store.SaveAsync(Input("Contested record", "rewrite body") with { Id = saved.Id }, CancellationToken.None));
+
+        rejection.Message.ShouldContain(saved.Id.ToString());
+        rejection.InnerException.ShouldNotBeNull();
+        (await _store.GetAsync(saved.Id, CancellationToken.None)).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Save_ConfidenceDefault_RoundTrips()
+    {
+        var withDefault = await _store.SaveAsync(Input("Default confidence", "body"), CancellationToken.None);
+        var explicitHigh = await _store.SaveAsync(Input("Explicit confidence", "body", confidence: 0.95), CancellationToken.None);
+
+        (await _store.GetAsync(withDefault.Id, CancellationToken.None)).ShouldNotBeNull()
+            .Confidence.ShouldBe(0.5);
+        (await _store.GetAsync(explicitHigh.Id, CancellationToken.None)).ShouldNotBeNull()
+            .Confidence.ShouldBe(0.95);
     }
 
     [Fact]
@@ -275,19 +352,21 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
 
     public void Dispose()
     {
+        SqliteConnection.ClearAllPools();
         if (Directory.Exists(_directory))
         {
             Directory.Delete(_directory, true);
         }
     }
 
-    private KnowledgeRecordInput Input(string title, string body, string domain = "dev", string? source = null) => new()
+    private KnowledgeRecordInput Input(string title, string body, string domain = "dev", string? source = null, double confidence = 0.5) => new()
     {
         Domain = domain,
         Title = title,
         Body = body,
         Tags = ["pins"],
         Source = source,
+        Confidence = confidence,
         Actor = Actor,
     };
 }

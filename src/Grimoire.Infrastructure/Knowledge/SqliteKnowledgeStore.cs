@@ -10,7 +10,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
     private const int BusyTimeoutMilliseconds = 5000;
 
     private const string RecordColumns = """
-        r.id, r.domain, r.title, r.body, r.tags, r.source, r.actor_alias, r.actor_vendor,
+        r.id, r.domain, r.title, r.body, r.tags, r.source, r.confidence, r.actor_alias, r.actor_vendor,
         r.created_at, r.updated_at, r.version
         """;
 
@@ -29,6 +29,14 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         JOIN knowledge_records AS r ON r.id = knowledge_fts.record_id
         WHERE knowledge_fts MATCH $match AND r.domain = $domain
         ORDER BY relevance
+        LIMIT $limit;
+        """;
+
+    private const string TopSql = $"""
+        SELECT {RecordColumns}
+        FROM knowledge_records AS r
+        WHERE r.domain = $domain
+        ORDER BY r.confidence DESC, r.updated_at DESC, r.rowid DESC
         LIMIT $limit;
         """;
 
@@ -129,6 +137,23 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         return matches;
     }
 
+    public async Task<IReadOnlyList<KnowledgeRecord>> TopAsync(KnowledgeTopQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        await using var connection = Open();
+        await using var command = Command(connection, TopSql);
+        Bind(command, "$domain", query.Domain);
+        Bind(command, "$limit", query.Limit > 0 ? query.Limit : KnowledgeSearchQuery.DefaultLimit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var records = new List<KnowledgeRecord>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            records.Add(KnowledgeRowMapper.Record(reader));
+        }
+
+        return records;
+    }
+
     public async Task<KnowledgeEdge> LinkAsync(KnowledgeEdgeInput edge, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(edge);
@@ -138,6 +163,12 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         await using var connection = Open();
         await using var transaction = connection.BeginTransaction();
         await RejectDanglingAsync(connection, transaction, [edge.FromId, edge.ToId], cancellationToken);
+
+        if (await FindEdgeAsync(connection, transaction, edge.FromId, edge.ToId, relation, cancellationToken) is { } existing)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return existing;
+        }
 
         var linked = new KnowledgeEdge
         {
@@ -194,7 +225,8 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
 
         await using var connection = Open();
         await using var transaction = connection.BeginTransaction();
-        await RejectDanglingAsync(connection, transaction, [outcome.RecordId], cancellationToken);
+        _ = await ReadRecordAsync(connection, transaction, outcome.RecordId, cancellationToken)
+            ?? throw new KnowledgeRecordNotFoundException(outcome.RecordId);
 
         var recorded = new KnowledgeOutcome
         {
@@ -261,14 +293,15 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Body = body,
             Tags = input.Tags,
             Source = input.Source,
+            Confidence = input.Confidence,
             Actor = input.Actor,
             CreatedAt = now,
             UpdatedAt = now,
             Version = 1,
         };
         await using (var command = Command(connection, """
-            INSERT INTO knowledge_records (id, domain, title, body, tags, source, actor_alias, actor_vendor, created_at, updated_at, version)
-            VALUES ($id, $domain, $title, $body, $tags, $source, $alias, $vendor, $created_at, $updated_at, $version);
+            INSERT INTO knowledge_records (id, domain, title, body, tags, source, confidence, actor_alias, actor_vendor, created_at, updated_at, version)
+            VALUES ($id, $domain, $title, $body, $tags, $source, $confidence, $alias, $vendor, $created_at, $updated_at, $version);
             """, transaction))
         {
             Bind(command, "$id", created.Id.ToString());
@@ -277,6 +310,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Bind(command, "$body", created.Body);
             Bind(command, "$tags", KnowledgeRowMapper.TagsToJson(created.Tags));
             Bind(command, "$source", created.Source);
+            Bind(command, "$confidence", created.Confidence);
             BindActor(command, created.Actor);
             Bind(command, "$created_at", Moment(created.CreatedAt));
             Bind(command, "$updated_at", Moment(created.UpdatedAt));
@@ -308,6 +342,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Body = body,
             Tags = input.Tags,
             Source = input.Source,
+            Confidence = input.Confidence,
             Actor = input.Actor,
             UpdatedAt = now,
             Version = current.Version + 1,
@@ -325,12 +360,19 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Bind(snapshot, "$tags", KnowledgeRowMapper.TagsToJson(current.Tags));
             BindActor(snapshot, current.Actor);
             Bind(snapshot, "$saved_at", Moment(now));
-            await snapshot.ExecuteNonQueryAsync(cancellationToken);
+            try
+            {
+                await snapshot.ExecuteNonQueryAsync(cancellationToken);
+            }
+            catch (SqliteException collision) when (collision.SqliteErrorCode is 19 or 5)
+            {
+                throw new KnowledgeConcurrentWriteException(id, collision);
+            }
         }
 
         await using (var rewrite = Command(connection, """
             UPDATE knowledge_records
-            SET domain = $domain, title = $title, body = $body, tags = $tags, source = $source,
+            SET domain = $domain, title = $title, body = $body, tags = $tags, source = $source, confidence = $confidence,
                 actor_alias = $alias, actor_vendor = $vendor, updated_at = $updated_at, version = $version
             WHERE id = $id;
             """, transaction))
@@ -340,6 +382,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Bind(rewrite, "$body", updated.Body);
             Bind(rewrite, "$tags", KnowledgeRowMapper.TagsToJson(updated.Tags));
             Bind(rewrite, "$source", updated.Source);
+            Bind(rewrite, "$confidence", updated.Confidence);
             BindActor(rewrite, updated.Actor);
             Bind(rewrite, "$updated_at", Moment(updated.UpdatedAt));
             Bind(rewrite, "$version", updated.Version);
@@ -379,6 +422,27 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         Bind(command, "$id", id.ToString());
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? KnowledgeRowMapper.Record(reader) : null;
+    }
+
+    private static async Task<KnowledgeEdge?> FindEdgeAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        Guid fromId,
+        Guid toId,
+        string relation,
+        CancellationToken cancellationToken)
+    {
+        await using var command = Command(connection, """
+            SELECT id, from_id, to_id, relation, actor_alias, actor_vendor, created_at
+            FROM knowledge_edges
+            WHERE from_id = $from_id AND to_id = $to_id AND relation = $relation
+            LIMIT 1;
+            """, transaction);
+        Bind(command, "$from_id", fromId.ToString());
+        Bind(command, "$to_id", toId.ToString());
+        Bind(command, "$relation", relation);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken) ? KnowledgeRowMapper.Edge(reader) : null;
     }
 
     private static async Task RejectDanglingAsync(

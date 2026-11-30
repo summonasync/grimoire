@@ -19,6 +19,19 @@ internal static class ToolErrorMapper
         ReindexRequiredException reindexRequired => new ToolError(
             ToolErrorCodes.ReindexRequired,
             FirstLine(reindexRequired.Message)),
+        KnowledgeRecordNotFoundException recordNotFound => new ToolError(
+            ToolErrorCodes.RecordNotFound,
+            FirstLine(recordNotFound.Message) + " Look the id up with kn_search or kn_top and retry. " +
+            "Nothing was applied by this call.",
+            "id"),
+        KnowledgeDanglingReferenceException dangling => new ToolError(
+            ToolErrorCodes.RecordNotFound,
+            FirstLine(dangling.Message) + " Look every referenced id up with kn_search or kn_top and retry. " +
+            "Nothing was applied by this call."),
+        KnowledgeConcurrentWriteException writeConflict => new ToolError(
+            ToolErrorCodes.WriteConflict,
+            FirstLine(writeConflict.Message),
+            "id"),
         ArgumentException argumentException => new ToolError(
             ToolErrorCodes.InvalidRequest,
             FirstLine(argumentException.Message),

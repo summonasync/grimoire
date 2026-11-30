@@ -25,6 +25,26 @@ public sealed class KnowledgeDatabasePathTests
     }
 
     [Fact]
+    public void Resolve_WithNullConfigPath_FallsBackBesideTheDefaultConfig()
+    {
+        var resolved = KnowledgeDatabasePath.Resolve(null, null);
+
+        resolved.ShouldBe(Path.Combine(
+            Path.GetDirectoryName(ConfigLoader.DefaultPath)!,
+            KnowledgeDatabasePath.FileName));
+    }
+
+    [Fact]
+    public void Resolve_WithBlankConfigPath_FallsBackBesideTheDefaultConfig()
+    {
+        var resolved = KnowledgeDatabasePath.Resolve("", " ");
+
+        resolved.ShouldBe(Path.Combine(
+            Path.GetDirectoryName(ConfigLoader.DefaultPath)!,
+            KnowledgeDatabasePath.FileName));
+    }
+
+    [Fact]
     public void Resolve_WithConfiguredPath_KeepsItVerbatim()
     {
         var resolved = KnowledgeDatabasePath.Resolve("/var/grimoire/knowledge.db", "/home/owner/.grimoire/config.json");

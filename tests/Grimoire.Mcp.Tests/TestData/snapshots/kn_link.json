@@ -1,0 +1,36 @@
+{
+  "contract": {
+    "description": "Link two knowledge records with a typed relation; both endpoints must exist, re-linking the same pair and relation returns the existing edge.",
+    "destructive": false,
+    "idempotent": true,
+    "input": {
+      "parameters": {
+        "fromId": {
+          "type": "string"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "toId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fromId",
+        "relation",
+        "toId"
+      ]
+    },
+    "name": "kn_link",
+    "readOnly": false,
+    "title": "Link knowledge records"
+  },
+  "output": {
+    "actor": "string",
+    "createdAt": "string",
+    "fromId": "string",
+    "id": "string",
+    "relation": "string",
+    "toId": "string"
+  }
+}

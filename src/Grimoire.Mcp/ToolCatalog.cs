@@ -16,6 +16,7 @@ internal static class ToolCatalog
         string serverVersion)
     {
         var store = Require<IMemoryStore>(services);
+        var knowledge = Require<IKnowledgeStore>(services);
         var embeddings = Require<IEmbeddingProvider>(services);
         var clock = Require<IClock>(services);
         var engineOptions = services.GetService(typeof(MemoryEngineOptions)) as MemoryEngineOptions;
@@ -64,6 +65,12 @@ internal static class ToolCatalog
             Build(ProjectsTool.Name, ProjectsTool.Title, ProjectsTool.Description, new ProjectsTool(registryStore, projectSync).Projects, readOnly: false, destructive: true, idempotent: false),
             Build(TomeCreateTool.Name, TomeCreateTool.Title, TomeCreateTool.Description, new TomeCreateTool(manifests, actors).Create, readOnly: false, destructive: false, idempotent: false),
             Build(SessionIdentitySetTool.Name, SessionIdentitySetTool.Title, SessionIdentitySetTool.Description, new SessionIdentitySetTool(sessionIdentity, refinement).Set, readOnly: false, destructive: false, idempotent: true),
+            Build(KnowledgeTopTool.Name, KnowledgeTopTool.Title, KnowledgeTopTool.Description, new KnowledgeTopTool(knowledge, actors).Top, readOnly: true, destructive: false, idempotent: true),
+            Build(KnowledgeSearchTool.Name, KnowledgeSearchTool.Title, KnowledgeSearchTool.Description, new KnowledgeSearchTool(knowledge, actors).Search, readOnly: true, destructive: false, idempotent: true),
+            Build(KnowledgeGetTool.Name, KnowledgeGetTool.Title, KnowledgeGetTool.Description, new KnowledgeGetTool(knowledge).Get, readOnly: true, destructive: false, idempotent: true),
+            Build(KnowledgeUpsertTool.Name, KnowledgeUpsertTool.Title, KnowledgeUpsertTool.Description, new KnowledgeUpsertTool(knowledge, actors).Upsert, readOnly: false, destructive: false, idempotent: false),
+            Build(KnowledgeLinkTool.Name, KnowledgeLinkTool.Title, KnowledgeLinkTool.Description, new KnowledgeLinkTool(knowledge, actors).Link, readOnly: false, destructive: false, idempotent: true),
+            Build(KnowledgeOutcomeTool.Name, KnowledgeOutcomeTool.Title, KnowledgeOutcomeTool.Description, new KnowledgeOutcomeTool(knowledge, actors).Outcome, readOnly: false, destructive: false, idempotent: false),
         ];
     }
 

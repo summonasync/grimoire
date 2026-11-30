@@ -17,6 +17,7 @@ internal static class KnowledgeSchema
             body TEXT NOT NULL,
             tags TEXT NOT NULL,
             source TEXT,
+            confidence REAL NOT NULL DEFAULT 0.5,
             actor_alias TEXT NOT NULL,
             actor_vendor TEXT,
             created_at TEXT NOT NULL,

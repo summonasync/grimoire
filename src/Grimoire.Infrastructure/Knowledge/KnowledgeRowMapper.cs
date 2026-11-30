@@ -18,6 +18,7 @@ internal static class KnowledgeRowMapper
             Body = reader.GetString(reader.GetOrdinal("body")),
             Tags = ReadTags(reader),
             Source = ReadOptional(reader, "source"),
+            Confidence = reader.GetDouble(reader.GetOrdinal("confidence")),
             Actor = ReadActor(reader),
             CreatedAt = ReadMoment(reader, "created_at"),
             UpdatedAt = ReadMoment(reader, "updated_at"),

@@ -14,5 +14,7 @@ public sealed record KnowledgeRecordInput
 
     public string? Source { get; init; }
 
+    public double Confidence { get; init; } = 0.5;
+
     public required MemoryActor Actor { get; init; }
 }
