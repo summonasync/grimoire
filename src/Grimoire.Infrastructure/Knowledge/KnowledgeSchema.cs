@@ -1,3 +1,4 @@
+using Grimoire.Core;
 using Microsoft.Data.Sqlite;
 
 namespace Grimoire.Infrastructure.Knowledge;

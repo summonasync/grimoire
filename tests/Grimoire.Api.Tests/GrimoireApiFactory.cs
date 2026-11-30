@@ -1,5 +1,6 @@
 using Grimoire.Api.Tests.Fakes;
 using Grimoire.Core;
+using Grimoire.Infrastructure.Knowledge;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -11,6 +12,9 @@ public sealed class GrimoireApiFactory : IDisposable
 {
     public const string DefaultCallerPath = "/agents/api-tests";
 
+    private readonly string _knowledgeDirectory = Path.Combine(
+        Path.GetTempPath(), "grimoire-api-tests", Guid.NewGuid().ToString("N"));
+
     private readonly MemoryEngineOptions? _engineOptions;
     private readonly string? _staticRootPath;
     private readonly string? _envTome;
@@ -19,6 +23,7 @@ public sealed class GrimoireApiFactory : IDisposable
     private readonly string? _callerPath;
     private readonly IAgentIdentitySource? _identityFiles;
     private readonly double? _sessionsRetentionHours;
+    private SqliteKnowledgeStore? _knowledge;
     private ServiceProvider? _ports;
     private WebApplication? _app;
 
@@ -72,6 +77,10 @@ public sealed class GrimoireApiFactory : IDisposable
 
     public FakeSessionRegistry Sessions { get; } = new();
 
+    public SqliteKnowledgeStore Knowledge => _knowledge ??= new SqliteKnowledgeStore(
+        Path.Combine(_knowledgeDirectory, "knowledge.db"),
+        Clock);
+
     public void Reset()
     {
         Store.Clear();
@@ -106,6 +115,16 @@ public sealed class GrimoireApiFactory : IDisposable
     {
         _app?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _ports?.Dispose();
+        try
+        {
+            Directory.Delete(_knowledgeDirectory, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     private async Task<WebApplication> HostAsync()
@@ -141,6 +160,7 @@ public sealed class GrimoireApiFactory : IDisposable
         services.AddSingleton<ITomeManifestStore>(Manifests);
         services.AddSingleton<ISessionRegistry>(Sessions);
         services.AddSingleton<IEmbeddingProvider>(Embeddings);
+        services.AddSingleton<IKnowledgeStore>(sp => Knowledge);
         services.AddSingleton<IClock>(Clock);
         services.AddSingleton<IProjectRegistry>(new ProjectRegistry(_projects ?? []));
         services.AddSingleton<ICallerPathProvider>(new FixedCallerPath(_callerPath ?? DefaultCallerPath));

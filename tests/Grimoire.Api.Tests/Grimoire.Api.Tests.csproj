@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Grimoire.Api\Grimoire.Api.csproj" />
+    <ProjectReference Include="..\..\src\Grimoire.Infrastructure\Grimoire.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

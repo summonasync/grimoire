@@ -1,4 +1,4 @@
-namespace Grimoire.Infrastructure.Knowledge;
+namespace Grimoire.Core;
 
 public sealed class KnowledgeFtsUnavailableException(Exception inner)
     : Exception("The SQLite build in use has no FTS5 module; the knowledge store needs it for search. " +
