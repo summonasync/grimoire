@@ -174,6 +174,26 @@ public sealed class KnowledgePromotionServiceTests
         result.NearMatches.Single().Snippet.ShouldBe(new string('x', 160));
     }
 
+    [Fact]
+    public async Task Promote_EngineOptionsOwnTheProbeCapAndSnippetSizes()
+    {
+        var service = new KnowledgePromotionService(_store, _knowledge, _embeddings, new MemoryEngineOptions
+        {
+            KnowledgeProbeLimit = 2,
+            KnowledgeNearMatchCap = 3,
+            KnowledgeNearSnippetChars = 10,
+        });
+        var source = SeedMemory("staging deploy window moved to friday.", [0f, 1f, 0f], kind: MemoryKind.Fact);
+        SeedMemory(new string('y', 30) + "\nsecond line", [0.9f, 0.43589f, 0f]);
+        SeedNear(0.88f);
+        SeedNear(0.86f);
+
+        var result = await service.PromoteAsync(Request(source.Id), CancellationToken.None);
+
+        result.NearMatches.Select(match => match.Similarity).ShouldBe([0.9, 0.88], tolerance: 0.001);
+        result.NearMatches[0].Snippet.Length.ShouldBe(10);
+    }
+
     private MemoryRecord SeedMemory(
         string content,
         float[] vector,

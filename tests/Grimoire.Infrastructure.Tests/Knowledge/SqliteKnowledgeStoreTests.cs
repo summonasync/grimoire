@@ -380,6 +380,66 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
         (await reopened.GetAsync(saved.Id, CancellationToken.None)).ShouldNotBeNull();
     }
 
+    [Fact]
+    public async Task Enumerate_WithoutFilters_StreamsEverythingNewestFirst()
+    {
+        _clock.MoveTo(new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero));
+        var first = await _store.SaveAsync(Input("First", "earlier row"), CancellationToken.None);
+        _clock.MoveTo(new DateTimeOffset(2026, 11, 29, 11, 0, 0, TimeSpan.Zero));
+        var second = await _store.SaveAsync(Input("Second", "later row"), CancellationToken.None);
+
+        var records = await Collect(new KnowledgeListQuery());
+
+        records.Select(record => record.Id).ShouldBe([second.Id, first.Id]);
+    }
+
+    [Fact]
+    public async Task Enumerate_DomainTagActorAndDateFilters_Combine()
+    {
+        _clock.MoveTo(new DateTimeOffset(2026, 11, 29, 10, 0, 0, TimeSpan.Zero));
+        var pinned = await _store.SaveAsync(Input("Pinned", "stays pinned", domain: "dev"), CancellationToken.None);
+        await _store.SaveAsync(Input("Other tome", "wrong domain", domain: "ops"), CancellationToken.None);
+        await _store.SaveAsync(Input("Other actor", "wrong writer") with { Actor = HumanActor }, CancellationToken.None);
+        await _store.SaveAsync(Input("Other tag", "wrong tag") with { Tags = ["misc"] }, CancellationToken.None);
+        _clock.MoveTo(new DateTimeOffset(2026, 11, 29, 11, 0, 0, TimeSpan.Zero));
+        await _store.SaveAsync(Input("Too new", "beyond the until bound"), CancellationToken.None);
+
+        var records = await Collect(new KnowledgeListQuery
+        {
+            Domain = "dev",
+            Tags = ["pins"],
+            Actor = "gorefiend",
+            CreatedAfter = new DateTimeOffset(2026, 11, 28, 0, 0, 0, TimeSpan.Zero),
+            CreatedBefore = new DateTimeOffset(2026, 11, 29, 11, 0, 0, TimeSpan.Zero),
+        });
+
+        records.Select(record => record.Id).ShouldBe([pinned.Id]);
+    }
+
+    [Fact]
+    public async Task Enumerate_Limit_CapsTheStream()
+    {
+        for (var index = 0; index < 4; index++)
+        {
+            await _store.SaveAsync(Input($"Capped {index}", "one of four"), CancellationToken.None);
+        }
+
+        var records = await Collect(new KnowledgeListQuery { Limit = 2 });
+
+        records.Count.ShouldBe(2);
+    }
+
+    private async Task<List<KnowledgeRecord>> Collect(KnowledgeListQuery query)
+    {
+        var records = new List<KnowledgeRecord>();
+        await foreach (var record in _store.EnumerateAsync(query, CancellationToken.None))
+        {
+            records.Add(record);
+        }
+
+        return records;
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

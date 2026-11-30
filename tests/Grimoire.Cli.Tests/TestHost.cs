@@ -21,7 +21,8 @@ internal sealed class TestHost : IDisposable
         ICallerPathProvider? callerPaths = null,
         IReadOnlyList<ProjectAliasRecord>? projects = null,
         FakeBoardProjectSource? board = null,
-        FakeTomeManifestStore? manifests = null)
+        FakeTomeManifestStore? manifests = null,
+        RecordingKnowledgeStore? knowledge = null)
     {
         Store = new RecordingMemoryStore();
         Embeddings = embeddings ?? new StubEmbeddings(new Dictionary<string, float[]>());
@@ -31,7 +32,8 @@ internal sealed class TestHost : IDisposable
         ConfigPath = Path.Combine(_directory, "config.json");
         Board = board ?? new FakeBoardProjectSource();
         Manifests = manifests ?? new FakeTomeManifestStore();
-        Services = TestServices.Build(Store, Embeddings, Clock, options, db, claims, gcOptions, GcState, ConsolidationState, ConfigPath, callerPaths, projects, Board, Manifests);
+        Knowledge = knowledge ?? new RecordingKnowledgeStore(Clock);
+        Services = TestServices.Build(Store, Embeddings, Clock, options, db, claims, gcOptions, GcState, ConsolidationState, ConfigPath, callerPaths, projects, Board, Manifests, Knowledge);
         Output = new StringWriter();
         Env = new CliEnvironment
         {
@@ -46,6 +48,8 @@ internal sealed class TestHost : IDisposable
     }
 
     public RecordingMemoryStore Store { get; }
+
+    public RecordingKnowledgeStore Knowledge { get; }
 
     public StubEmbeddings Embeddings { get; }
 

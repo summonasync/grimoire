@@ -125,6 +125,35 @@ internal static class CommandCatalog
     private static readonly FlagSpec PrintBlock = FlagSpec.Switch(
         "print-block", "Write the managed block text to stdout and exit; the kit-sync door.");
 
+    private static readonly FlagSpec KnowledgeActor = new(
+        "actor", "alias[+vendor]", "Writes carry this actor (alias or alias+vendor). On list and export it filters by actor alias instead. " +
+                                   "Default: GRIMOIRE_ACTOR, then 'human'.");
+
+    private static readonly FlagSpec KnowledgeSince = new(
+        "since", "time", "Only records created at or after this ISO-8601 instant or yyyy-MM-dd local date.");
+
+    private static readonly FlagSpec KnowledgeUntil = new(
+        "until", "time", "Only records created before this ISO-8601 instant or yyyy-MM-dd local date. " +
+                         "The bound is exclusive: a record exactly on it is out.");
+
+    private static readonly FlagSpec Confidence = new(
+        "confidence", "0..1", "How settled the fact is. Default: 0.5.");
+
+    private static readonly FlagSpec Title = new(
+        "title", "text", "Short title of the fact.");
+
+    private static readonly FlagSpec KnowledgeSource = new(
+        "source", "text", "Optional free-text provenance; promoting stamps memory://<id> itself.");
+
+    private static readonly FlagSpec KnowledgeId = new(
+        "id", "guid", "Guid of the record to rewrite (bumps the version); omit to create a new record.");
+
+    private static readonly FlagSpec Apply = FlagSpec.Switch(
+        "apply", "Import for real. Without it the command prints candidates and counts only.");
+
+    private static readonly FlagSpec Out = new(
+        "out", "path", "Write the jsonl here instead of stdout.");
+
     private static readonly CommandSpec[] Commands =
     [
         new CommandSpec
@@ -211,6 +240,16 @@ internal static class CommandCatalog
             Syntax = "scry <query>",
             MinPositional = 1,
             Flags = [Tomes, IncludeJournal, Attribution, Limit],
+        },
+        new CommandSpec
+        {
+            Name = "knowledge",
+            Summary = "Dig the SQLite knowledge store: list, get, top and search read it; upsert, link, promote, " +
+                      "import-facts and export write or move records. Promote pulls a memory record into knowledge " +
+                      "with provenance memory://<id>; import-facts dry-runs by default; export writes jsonl.",
+            Syntax = "knowledge <list | get <id> | top <tome> | search <query> | upsert <body> | " +
+                     "link <from> <to> <relation> | promote <memory-id> | export | import-facts>",
+            Flags = [Tome, Tag, KnowledgeActor, KnowledgeSince, KnowledgeUntil, Limit, Title, Tags, Confidence, KnowledgeSource, KnowledgeId, Apply, Out],
         },
         new CommandSpec
         {

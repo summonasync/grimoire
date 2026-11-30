@@ -6,12 +6,6 @@ public sealed class KnowledgePromotionService(
     IEmbeddingProvider embeddings,
     MemoryEngineOptions? options = null)
 {
-    private const int ProbeLimit = 5;
-
-    private const int NearMatchLimit = 3;
-
-    private const int NearSnippetChars = 160;
-
     private readonly MemoryEngineOptions _options = options ?? new();
 
     public async Task<KnowledgePromotionResult> PromoteAsync(KnowledgePromotionRequest request, CancellationToken cancellationToken)
@@ -21,7 +15,7 @@ public sealed class KnowledgePromotionService(
             ?? throw new KnowledgeSourceMemoryNotFoundException(request.SourceMemoryId);
 
         var vector = await embeddings.EmbedAsync($"{request.Title}\n{request.Body}", cancellationToken);
-        var matches = await memories.SearchAsync(vector, ProbeFilter(request.Domain), ProbeLimit, cancellationToken);
+        var matches = await memories.SearchAsync(vector, ProbeFilter(request.Domain), _options.KnowledgeProbeLimit, cancellationToken);
 
         var record = await knowledge.SaveAsync(new KnowledgeRecordInput
         {
@@ -49,7 +43,7 @@ public sealed class KnowledgePromotionService(
         .Where(match => match.Record.Id != sourceId)
         .OrderByDescending(match => match.Similarity)
         .ThenBy(match => match.Record.Id)
-        .Take(NearMatchLimit)
+        .Take(_options.KnowledgeNearMatchCap)
         .Select(match => new NearMatch
         {
             MemoryId = match.Record.Id,
@@ -57,10 +51,10 @@ public sealed class KnowledgePromotionService(
             Snippet = Snippet(match.Record.Content),
         })];
 
-    private static string Snippet(string content)
+    private string Snippet(string content)
     {
         var line = content.Split('\n')[0].TrimEnd('\r');
 
-        return line.Length <= NearSnippetChars ? line : line[..NearSnippetChars];
+        return line.Length <= _options.KnowledgeNearSnippetChars ? line : line[.._options.KnowledgeNearSnippetChars];
     }
 }

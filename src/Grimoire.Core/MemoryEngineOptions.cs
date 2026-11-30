@@ -6,6 +6,12 @@ public sealed record MemoryEngineOptions
 
     public const int DefaultBriefNeverTruncateChars = 300;
 
+    public const int DefaultKnowledgeProbeLimit = 5;
+
+    public const int DefaultKnowledgeNearMatchCap = 3;
+
+    public const int DefaultKnowledgeNearSnippetChars = 160;
+
     public string DefaultTome { get; init; } = TomeKey.DefaultTome;
 
     public double SessionTtlHours { get; init; } = 24;
@@ -63,4 +69,10 @@ public sealed record MemoryEngineOptions
     public int DigestMaxEntryChars { get; init; } = 400;
 
     public int ReindexBatchSize { get; init; } = 64;
+
+    public int KnowledgeProbeLimit { get; init; } = DefaultKnowledgeProbeLimit;
+
+    public int KnowledgeNearMatchCap { get; init; } = DefaultKnowledgeNearMatchCap;
+
+    public int KnowledgeNearSnippetChars { get; init; } = DefaultKnowledgeNearSnippetChars;
 }

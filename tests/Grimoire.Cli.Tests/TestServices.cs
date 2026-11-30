@@ -30,7 +30,8 @@ internal static class TestServices
         ICallerPathProvider? callerPaths = null,
         IReadOnlyList<ProjectAliasRecord>? projects = null,
         FakeBoardProjectSource? board = null,
-        FakeTomeManifestStore? manifests = null)
+        FakeTomeManifestStore? manifests = null,
+        RecordingKnowledgeStore? knowledge = null)
     {
         var vectorDb = db ?? new RecordingVectorDb();
         var services = new ServiceCollection();
@@ -50,7 +51,9 @@ internal static class TestServices
             sp.GetRequiredService<IEmbeddingProvider>(),
             sp.GetRequiredService<MemoryEngineOptions>().ReindexBatchSize));
         services.AddSingleton<IMemoryStore>(store);
-        services.AddSingleton<IKnowledgeStore>(new RecordingKnowledgeStore(clock));
+        services.AddSingleton<IKnowledgeStore>(knowledge ?? new RecordingKnowledgeStore(clock));
+        services.AddSingleton<KnowledgePromotionService>();
+        services.AddSingleton<KnowledgeFactImporter>();
         services.AddSingleton<ITomeManifestStore>(manifests ?? new FakeTomeManifestStore());
         services.AddSingleton<ISessionRegistry>(sp => new QdrantSessionStore(
             sp.GetRequiredService<IQdrantVectorDb>(),

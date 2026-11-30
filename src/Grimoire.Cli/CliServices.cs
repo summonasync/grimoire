@@ -87,6 +87,8 @@ internal static class CliServices
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<MemoryEngineOptions>()));
         services.AddSingleton<AutoMemoryImporter>();
+        services.AddSingleton<KnowledgePromotionService>();
+        services.AddSingleton<KnowledgeFactImporter>();
         return services.BuildServiceProvider();
     }
 }

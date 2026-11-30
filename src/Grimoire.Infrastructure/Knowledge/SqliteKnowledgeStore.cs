@@ -103,6 +103,61 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         return await reader.ReadAsync(cancellationToken) ? KnowledgeRowMapper.Record(reader) : null;
     }
 
+    public async IAsyncEnumerable<KnowledgeRecord> EnumerateAsync(
+        KnowledgeListQuery query,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var where = new List<string>();
+        var parameters = new List<(string Name, object? Value)>();
+        if (query.Domain is { } domain)
+        {
+            where.Add("r.domain = $domain");
+            parameters.Add(("$domain", domain));
+        }
+
+        for (var index = 0; index < query.Tags.Count; index++)
+        {
+            where.Add($"EXISTS (SELECT 1 FROM json_each(r.tags) WHERE json_each.value = $tag{index})");
+            parameters.Add(($"$tag{index}", query.Tags[index]));
+        }
+
+        if (query.Actor is { } actor)
+        {
+            where.Add("r.actor_alias = $actor");
+            parameters.Add(("$actor", actor));
+        }
+
+        if (query.CreatedAfter is { } after)
+        {
+            where.Add("r.created_at >= $created_after");
+            parameters.Add(("$created_after", Moment(after)));
+        }
+
+        if (query.CreatedBefore is { } before)
+        {
+            where.Add("r.created_at < $created_before");
+            parameters.Add(("$created_before", Moment(before)));
+        }
+
+        var filter = where.Count == 0 ? string.Empty : $" WHERE {string.Join(" AND ", where)}";
+        var cap = query.Limit is { } limit and > 0 ? $" LIMIT {limit}" : string.Empty;
+        var sql = $"SELECT {RecordColumns} FROM knowledge_records AS r{filter} ORDER BY r.created_at DESC, r.rowid DESC{cap};";
+
+        await using var connection = Open();
+        await using var command = Command(connection, sql);
+        foreach (var (name, value) in parameters)
+        {
+            Bind(command, name, value);
+        }
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            yield return KnowledgeRowMapper.Record(reader);
+        }
+    }
+
     public async Task<IReadOnlyList<KnowledgeRecordVersion>> GetVersionsAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var connection = Open();

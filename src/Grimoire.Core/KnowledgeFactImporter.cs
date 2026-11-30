@@ -2,8 +2,6 @@ namespace Grimoire.Core;
 
 public sealed class KnowledgeFactImporter(IMemoryStore memories, KnowledgePromotionService promotion, IKnowledgeStore knowledge)
 {
-    private const int TitleChars = 120;
-
     public async Task<KnowledgeImportResult> ImportAsync(KnowledgeImportRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -68,7 +66,7 @@ public sealed class KnowledgeFactImporter(IMemoryStore memories, KnowledgePromot
     {
         SourceMemoryId = fact.Id,
         Domain = fact.Tome,
-        Title = DeriveTitle(fact.Content),
+        Title = KnowledgeTitles.Derive(fact.Content),
         Body = fact.Content,
         Tags = fact.Tags,
         Confidence = fact.Importance,
@@ -79,18 +77,10 @@ public sealed class KnowledgeFactImporter(IMemoryStore memories, KnowledgePromot
     {
         MemoryId = fact.Id,
         Tome = fact.Tome,
-        Title = DeriveTitle(fact.Content),
+        Title = KnowledgeTitles.Derive(fact.Content),
         BodyChars = fact.Content.Length,
         Provenance = provenance,
     };
-
-    private static string DeriveTitle(string content)
-    {
-        var line = content.Split('\n').FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate))?.Trim();
-        line = string.IsNullOrEmpty(line) ? content.Trim() : line;
-
-        return line.Length <= TitleChars ? line : line[..TitleChars];
-    }
 
     private static string FirstLine(string message)
     {

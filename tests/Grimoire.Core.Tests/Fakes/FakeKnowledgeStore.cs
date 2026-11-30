@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Grimoire.Core;
 
 namespace Grimoire.Core.Tests.Fakes;
@@ -47,6 +48,25 @@ public sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
         var match = _records.Values.FirstOrDefault(record => record.Source == source);
         return Task.FromResult(match);
     }
+
+    public async IAsyncEnumerable<KnowledgeRecord> EnumerateAsync(
+        KnowledgeListQuery query,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        foreach (var record in Matching(query))
+        {
+            yield return record;
+        }
+    }
+
+    private IEnumerable<KnowledgeRecord> Matching(KnowledgeListQuery query) => _records.Values
+        .Where(record => query.Domain is null || record.Domain == query.Domain)
+        .Where(record => query.Actor is null || record.Actor.Alias == query.Actor)
+        .Where(record => query.Tags.All(tag => record.Tags.Contains(tag)))
+        .Where(record => query.CreatedAfter is null || record.CreatedAt >= query.CreatedAfter)
+        .Where(record => query.CreatedBefore is null || record.CreatedAt < query.CreatedBefore)
+        .OrderByDescending(record => record.CreatedAt)
+        .ThenByDescending(record => record.Id);
 
     public Task<IReadOnlyList<KnowledgeRecordVersion>> GetVersionsAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<KnowledgeRecordVersion>>([]);
