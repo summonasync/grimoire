@@ -45,7 +45,9 @@ records nothing.
    quotes verbatim as spoken. When the distilled fact replaces a near-duplicate
    older fact, pass `supersedes` with that older record's id — the replacement
    lineage stays walkable through `memory_history`. Distilled facts are
-   written back into the same tome the candidates came from.
+   written back into the same tome the candidates came from, and `scope` is
+   not optional: keep the consumed entries' scope, since it is part of both
+   the routing and the replay key.
 3. **Consume.** `memory_forget` every entry you actually distilled, with a
    reason like `compacted into <new id>`. The tombstone keeps the trail
    auditable; nothing is hard-deleted.
@@ -78,6 +80,10 @@ not invent one; the two real mechanisms are:
   `memory://<id>` provenance — the only source-keyed idempotent promote. A bare
   `promote` re-run is not replay-safe: it creates a second record over the same
   source, so key rewrites by id and never re-promote.
+- **What replay does not cover.** `memory_forget` on an already-consumed entry
+  answers `forgotten=false` and changes nothing — a safe retry. `kn_outcome`
+  has no idempotency at all: a second identical verdict is a second row, so a
+  re-run must not repeat step 4 for evidence it already recorded.
 
 ## Stop rules
 
