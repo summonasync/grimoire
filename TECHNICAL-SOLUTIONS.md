@@ -56,6 +56,15 @@ two — a second, vector-less Qdrant collection `<Collection>-manifests` (defaul
 `grimoire-manifests`) holds the tome-manifest registry; Qdrant remains the sole store, full
 decision in ADR-008.
 
+Amendment — 2026-11-30 (feature 071-knowledge-store): "no SQL database anywhere in the
+solution" is superseded for the knowledge face — versioned knowledge records, edges and
+outcomes live in an embedded SQLite database (`Microsoft.Data.Sqlite`,
+`knowledge.databasePath`, default `~/.grimoire/knowledge.db`) with an FTS5 index. The
+original rejection of "SQLite + in-proc cosine" was about the memory store and stands:
+memories keep their vectors in Qdrant, knowledge records carry no vectors at all, and the
+knowledge face needs no running service. The promote path is the only bridge — it reads
+Qdrant to warn on near-duplicates, then writes the SQLite record.
+
 ## ADR-003: Explicit write model — 2026-10-17
 
 Status: Accepted (user decision in-session)

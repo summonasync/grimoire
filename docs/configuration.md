@@ -58,6 +58,11 @@ so this one key is edited in the file directly.
 |---|---|---|
 | `retentionHours` | follows `memory.sessionTtlHours` when unset | handshake registry window pruned by the serve sweep |
 
+### `knowledge`
+| Key | Default | Meaning |
+|---|---|---|
+| `databasePath` | `<config dir>/knowledge.db` | SQLite file of the knowledge face (`~/.grimoire/knowledge.db`); relative or absolute paths are used as given, the directory is created on first open |
+
 ### `projects`
 Registry of kebab-case aliases → absolute workspace paths (optional
 `boardProjectId`, `displayName`, `description`), the source behind project

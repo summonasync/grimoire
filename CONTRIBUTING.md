@@ -1,7 +1,7 @@
 # Contributing to Grimoire
 
 Grimoire is a local agent memory service — .NET 10 backend, Next.js static-export
-SPA, one Qdrant store. This file is the working contract for changes; the deeper
+SPA, Qdrant for memories plus an embedded SQLite knowledge store. This file is the working contract for changes; the deeper
 references are `CONTEXT.md` (system shape), `STRUCTURE.md` (layout and
 conventions) and `TECHNICAL-SOLUTIONS.md` (decision history, ADRs).
 

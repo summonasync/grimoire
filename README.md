@@ -92,13 +92,71 @@ grimoire brief --daily    # the same day folded into the startup brief
 |---|---|
 | [docs/installation.md](docs/installation.md) | binary channel per OS, from source, first run |
 | [docs/agent-wiring.md](docs/agent-wiring.md) | MCP registration, actor/tome chains, teaching block, SessionStart hook |
-| [docs/how-it-works.md](docs/how-it-works.md) | memory model, tomes, scoring, corrections, brief budget, handshakes, tool table |
+| [docs/how-it-works.md](docs/how-it-works.md) | memory model, tomes, scoring, corrections, brief budget, handshakes, knowledge store, tool table |
 | [docs/configuration.md](docs/configuration.md) | every key, default, env override and refusal |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | missing model, dead stores, port fights, SPA skew |
 | [docs/platform-support.md](docs/platform-support.md) | what runs where — honestly |
 
 System shape and decisions live in `CONTEXT.md`, `STRUCTURE.md` and
 `TECHNICAL-SOLUTIONS.md` (ADRs); work tracking lives on the Overmind board.
+
+## MCP tools
+
+| Tool | What it is for |
+|---|---|
+| `kn_top` | top knowledge records of one tome, ranked by confidence then recency |
+| `kn_search` | full-text search over knowledge records (SQLite FTS5, prefix-matched terms) |
+| `kn_get` | one knowledge record whole — body, version history, edges, outcomes |
+| `kn_upsert` | create or rewrite a knowledge record; a rewrite bumps the version, the old one stays readable; `sourceMemoryId` switches to the promote path |
+| `kn_link` | upsert a typed edge between two records (`supports`, `contradicts`, …); dangling endpoints are rejected |
+| `kn_outcome` | record a verdict (`Worked`/`Failed`/`Neutral`) on a record — stored with actor provenance, no scoring |
+| `memory_brief` | one-call startup brief: persona, top facts, recent journal, tombstone digest; `daily: true` folds in the day's `daily-notes` |
+| `memory_compact_candidates` | journal clusters worth distilling into facts |
+| `memory_digest` | everything one tome knows about a topic — facts, still-news journal, tombstones that used to be true |
+| `memory_forget` | retract with a reason (tombstone, never delete) |
+| `memory_history` | the full supersede chain before you trust or overwrite |
+| `memory_restore` | reverse a correction that was itself a mistake |
+| `memory_list` | browse recent active memories by filter |
+| `memory_note` | zero-ceremony journal write; neighbor-vote topic stamping — pass an explicit `topic` for anything you will ask about by topic |
+| `memory_persona_get` | read the tome's persona document |
+| `memory_recall` | hybrid-scored search before you assume |
+| `memory_remember` | the durable write door: journal vs fact routing, scope choice, project identity rules |
+| `memory_scry` | the one deliberate cross-tome read |
+| `memory_stats` | counts, `pendingCompaction`, provider health, `serverVersion` |
+| `memory_tome_create` | open a tome when nothing fits; the description is the routing hint |
+| `projects` | read and amend the alias→workspace registry behind project-scope writes |
+| `session_identity_set` | say who is talking — this session's actor alias and vendor for write provenance |
+
+Twenty-two tools, pinned by wire-level contract snapshots and guarded against
+drift by `ReadmeToolTableTests`; the full per-tool prose lives in
+[docs/how-it-works.md](docs/how-it-works.md).
+
+Topic stamping on `memory_note` has three knobs and none of them is a config
+key: `NearTopicSimilarityThreshold` (0.75) decides which neighbors are near
+enough to vote, `TopicAgreementCount` (2) how many must name the same topic,
+and `TopicConfidenceThreshold` (0.8) the winner's own similarity required
+before the stamp lands. They are defaults on `MemoryEngineOptions` — retuning
+one means editing the default where it is declared.
+
+The same knowledge store from the other two faces — `grimoire knowledge`:
+
+```bash
+grimoire knowledge list                     # table of records (--tome/--tag/--since/--until/--limit)
+grimoire knowledge get <id>                 # one record: versions, edges, outcomes
+grimoire knowledge top <tome>               # confidence-then-recency ranking
+grimoire knowledge search <query>           # FTS5 match over title and body
+grimoire knowledge upsert <body> --title <text> [--confidence 0.9] [--id <guid>]   # rewrite bumps the version
+grimoire knowledge link <from> <to> <relation>
+grimoire knowledge promote <memory-id>      # memory record → knowledge; source stays Active, near-dups warn
+grimoire knowledge import-facts [--apply]   # bulk promote every fact of a tome; dry-run by default
+grimoire knowledge export [--out file]      # jsonl, filterable like list
+```
+
+The console carries the same surface: the Knowledge tab in the SPA and the
+`/api/knowledge*` loopback endpoints behind it. Storage is a SQLite database
+next to the config file (`~/.grimoire/knowledge.db`, key
+`knowledge.databasePath`) — no extra service; details in
+[docs/how-it-works.md](docs/how-it-works.md).
 
 ## Distribution
 

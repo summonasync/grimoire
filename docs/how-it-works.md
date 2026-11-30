@@ -1,8 +1,8 @@
 # How it works
 
-The engine: what a memory is, how it is found, how it is corrected, and what
-the server observed. Product behavior, not philosophy — every claim here is
-enforced somewhere in the code.
+The engine: what a memory is, how it is found, how it is corrected, where the
+knowledge face sits, and what the server observed. Product behavior, not
+philosophy — every claim here is enforced somewhere in the code.
 
 ## The memory model
 
@@ -86,10 +86,75 @@ optional provenance.
 ## Compaction without an LLM in the core
 
 The core stores, scores and clusters; agents do the thinking. Journal →
-knowledge compaction: `memory_compact_candidates` detects clusters of old
+fact compaction: `memory_compact_candidates` detects clusters of old
 similar journal entries (pure math over stored embeddings), the agent distills
 them into `kind=fact` records with `sources` provenance and tombstones the
 consumed entries; `memory_stats` reports `pendingCompaction`.
+
+## The knowledge face: journal → fact → knowledge
+
+Knowledge records are the third maturity step — beyond journal (append-heavy
+session notes) and facts (curated, provenance-tracked memories). A knowledge
+record is a long-lived, versioned statement of fact: title, self-contained
+body, tags, confidence 0..1 (default 0.5), provenance, actor. Knowledge is
+**not** memory: no vectors, no scopes, no session TTL, no recall scoring —
+`memory_recall` never sees it, and knowledge reads never touch Qdrant.
+
+Storage is one embedded SQLite database — `knowledge.databasePath`, default
+`knowledge.db` next to the config file (`~/.grimoire/knowledge.db`), WAL mode.
+Four tables (`knowledge_records`, `knowledge_record_versions`,
+`knowledge_edges`, `knowledge_outcomes`) plus one FTS5 index over title and
+body. Reads and plain upserts work with only the config file present; only
+the promote paths (`kn_upsert` with `sourceMemoryId`, `grimoire knowledge
+promote`, `import-facts`, the console's promote endpoint) reach into the
+memory store and the embedder.
+
+Three doors over one store:
+
+| Door | Surface |
+|---|---|
+| MCP | `kn_top`, `kn_search`, `kn_get`, `kn_upsert`, `kn_link`, `kn_outcome` |
+| CLI | `grimoire knowledge list / get / top / search / upsert / link / promote / import-facts / export` |
+| Console | the Knowledge tab in the SPA over the loopback `/api/knowledge*` endpoints (list, top, search, get, upsert, promote, link, outcome) |
+
+### Versions, edges, outcomes
+
+A rewrite (`id` on `kn_upsert`, `--id` on the CLI) bumps the version; the old
+body stays readable in `knowledge_record_versions` and comes back with
+`kn_get`. Edges are typed relation labels between two records (`supports`,
+`contradicts`, free-form) — both endpoints must exist, a dangling one is
+rejected, and re-linking the same triple updates the edge instead of
+duplicating it. Outcomes are verdicts on a record — `Worked`, `Failed` or
+`Neutral` plus an optional note, stored with actor provenance. The outcome
+door is deliberately dumb: no scoring, no decay, no confidence update — a
+verdict is a verdict.
+
+### The promote path
+
+`kn_upsert` with `sourceMemoryId` (or `grimoire knowledge promote
+<memory-id>`) copies a memory record into knowledge: the new record's
+provenance is stamped `memory://<id>`, and the source memory **stays Active** —
+promotion reads, it never retracts. Promoting a missing memory id is a typed
+not-found. Before writing, the path probes the tome's active memories
+(embedding of title+body, `KnowledgeProbeLimit` 5 nearest) and warns on
+near-duplicates at `memory.nearDuplicateSimilarityThreshold` (0.80): warn, not
+block — up to `KnowledgeNearMatchCap` (3) matches with 160-character snippets
+(`KnowledgeNearSnippetChars`). Those three are code defaults on
+`MemoryEngineOptions`, not config keys. `grimoire knowledge import-facts`
+runs the same path over every active fact of a tome, skipping ids already
+promoted (matched by provenance); it dry-runs by default and writes only with
+`--apply`.
+
+### Search and its tokenizer caveat
+
+`kn_search` / `grimoire knowledge search` go through SQLite FTS5 with the
+`unicode61` tokenizer. Query terms are whitespace-split, quoted and
+prefix-matched (`term*`), so exact and partial terms both hit. No stemming, no
+synonyms; `unicode61` folds case and diacritics but splits only on its token
+boundaries — a query word matches whole FTS tokens or their prefixes, and
+languages it does not segment (CJK) match only by their tokenization, which is
+why `knowledge_fts` search is honest about being a lexical index rather than
+`memory_recall`'s semantic one.
 
 ## The brief, its knobs and its budget
 
@@ -179,12 +244,18 @@ failing: an unreachable registry answers an empty list plus a
 
 ## The MCP tool surface (contract-frozen)
 
-Sixteen tools, pinned by wire-level contract snapshots — descriptions are the
-extraction substitute, and `ReadmeToolTableTests` guards the table against
+Twenty-two tools, pinned by wire-level contract snapshots — descriptions are
+the extraction substitute, and `ReadmeToolTableTests` guards the table against
 drift:
 
 | Tool | What it is for |
 |---|---|
+| `kn_get` | one knowledge record whole — body, version history, edges, outcomes |
+| `kn_link` | upsert a typed edge between two records; dangling endpoints rejected, duplicate triples merge |
+| `kn_outcome` | record a `Worked`/`Failed`/`Neutral` verdict — a dumb door, no scoring |
+| `kn_search` | FTS5 search over knowledge titles and bodies, prefix-matched terms |
+| `kn_top` | top knowledge records of one tome by confidence, then recency |
+| `kn_upsert` | create or rewrite (version bump) a knowledge record; `sourceMemoryId` switches to the promote path — provenance `memory://<id>`, near-duplicates warn |
 | `memory_brief` | one-call startup brief: persona, top facts, recent journal, tombstone digest; `daily: true` folds in the day's `daily-notes`; budget cuts named in `omitted` + `omissionDigest` |
 | `memory_compact_candidates` | journal clusters worth distilling into facts |
 | `memory_digest` | everything one tome knows about a topic — facts, still-news journal, tombstones that used to be true; plain and `topic:`-stamped tags both match |
