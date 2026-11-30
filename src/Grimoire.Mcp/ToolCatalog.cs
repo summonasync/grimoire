@@ -38,7 +38,7 @@ internal static class ToolCatalog
         var persona = new PersonaService(store, embeddings, clock);
         var manifestStore = Require<ITomeManifestStore>(services);
         var manifests = new TomeManifestService(manifestStore, clock);
-        var brief = new BriefService(store, persona, manifestStore, clock, engineOptions);
+        var brief = new BriefService(store, persona, manifestStore, knowledge, clock, engineOptions);
         var digests = new DigestService(store, embeddings, clock, engineOptions);
         var corrections = new CorrectionService(store, clock, engineOptions);
         var callerPaths = Require<ICallerPathProvider>(services);
@@ -60,7 +60,7 @@ internal static class ToolCatalog
             Build(PersonaGetTool.Name, PersonaGetTool.Title, PersonaGetTool.Description, new PersonaGetTool(persona, store, actors).Get, readOnly: true, destructive: false, idempotent: true),
             Build(BriefTool.Name, BriefTool.Title, BriefTool.Description, new BriefTool(brief, store, actors).Brief, readOnly: true, destructive: false, idempotent: true),
             Build(DigestTool.Name, DigestTool.Title, DigestTool.Description, new DigestTool(digests, store, actors).Digest, readOnly: true, destructive: false, idempotent: true),
-            Build(CompactCandidatesTool.Name, CompactCandidatesTool.Title, CompactCandidatesTool.Description, new CompactCandidatesTool(memories, store, actors).GetCandidates, readOnly: true, destructive: false, idempotent: true),
+            Build(CompactCandidatesTool.Name, CompactCandidatesTool.Title, CompactCandidatesTool.Description, new CompactCandidatesTool(memories, store, actors, knowledge).GetCandidates, readOnly: true, destructive: false, idempotent: true),
             Build(StatsTool.Name, StatsTool.Title, StatsTool.Description, new StatsTool(memories, store, actors, serverVersion).GetStats, readOnly: true, destructive: false, idempotent: true),
             Build(ScryTool.Name, ScryTool.Title, ScryTool.Description, new ScryTool(memories, store, actors).Scry, readOnly: true, destructive: false, idempotent: true),
             Build(ProjectsTool.Name, ProjectsTool.Title, ProjectsTool.Description, new ProjectsTool(registryStore, projectSync).Projects, readOnly: false, destructive: true, idempotent: false),

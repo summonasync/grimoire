@@ -117,6 +117,36 @@ public sealed class KnowledgeCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Get_OutcomedRecord_PrintsTheAggregateLine()
+    {
+        var counted = await Save("aggregated fact", "dev");
+        await _host.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = counted.Id, Verdict = "Worked", Actor = MemoryActor.Human }, CancellationToken.None);
+        await _host.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = counted.Id, Verdict = "Failed", Actor = MemoryActor.Human }, CancellationToken.None);
+
+        var code = await _host.RunAsync("knowledge", "get", counted.Id.ToString());
+
+        code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
+        var output = _host.Output.ToString();
+        output.ShouldContain("worked: 1 failed: 1 last:");
+        output.ShouldContain("Worked");
+        output.ShouldContain("Failed");
+    }
+
+    [Fact]
+    public async Task Get_NeverOutcomedRecord_SkipsTheAggregateLine()
+    {
+        var untouched = await Save("quiet fact", "dev");
+
+        var code = await _host.RunAsync("knowledge", "get", untouched.Id.ToString());
+
+        code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
+        var output = _host.Output.ToString();
+        output.ShouldNotContain("worked:");
+        output.ShouldContain("outcomes:");
+        output.ShouldContain("(none)");
+    }
+
+    [Fact]
     public async Task Top_PrintsRankedTableForTheTome()
     {
         await Save("low confidence", "dev", confidence: 0.2);
@@ -130,6 +160,31 @@ public sealed class KnowledgeCommandTests : IDisposable
         output.ShouldContain("high confidence");
         output.ShouldNotContain("low confidence");
         output.ShouldNotContain("other tome");
+    }
+
+    [Fact]
+    public async Task Top_TableCarriesTheOutcomeColumns()
+    {
+        var counted = await Save("counted fact", "dev", confidence: 0.9);
+        await Save("plain fact", "dev", confidence: 0.4);
+        await _host.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = counted.Id, Verdict = "Worked", Actor = MemoryActor.Human }, CancellationToken.None);
+        await _host.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = counted.Id, Verdict = "Failed", Actor = MemoryActor.Human }, CancellationToken.None);
+
+        var code = await _host.RunAsync("knowledge", "top", "dev");
+
+        code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
+        var table = _host.Output.ToString().Split('\n');
+        var header = Cells(table[0]);
+        var okColumn = Array.IndexOf(header, "ok");
+        var failColumn = Array.IndexOf(header, "fail");
+        okColumn.ShouldBeGreaterThan(0);
+        failColumn.ShouldBeGreaterThan(okColumn);
+        var countedRow = Cells(table.Single(line => line.Contains("counted fact")));
+        countedRow[okColumn].ShouldBe("1");
+        countedRow[failColumn].ShouldBe("1");
+        var plainRow = Cells(table.Single(line => line.Contains("plain fact")));
+        plainRow[okColumn].ShouldBe("0");
+        plainRow[failColumn].ShouldBe("0");
     }
 
     [Fact]
@@ -284,6 +339,9 @@ public sealed class KnowledgeCommandTests : IDisposable
 
         code.ShouldBe(ExitCodes.Usage);
     }
+
+    private static string[] Cells(string line) =>
+        System.Text.RegularExpressions.Regex.Split(line.TrimEnd('\r'), @"\s{2,}");
 
     private async Task<KnowledgeRecord> Save(
         string title,

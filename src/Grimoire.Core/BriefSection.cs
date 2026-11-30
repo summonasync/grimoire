@@ -8,4 +8,5 @@ public enum BriefSection
     Journal,
     Tomes,
     Daily,
+    Policy,
 }

@@ -127,7 +127,8 @@ rejected, and re-linking the same triple updates the edge instead of
 duplicating it. Outcomes are verdicts on a record — `Worked`, `Failed` or
 `Neutral` plus an optional note, stored with actor provenance. The outcome
 door is deliberately dumb: no scoring, no decay, no confidence update — a
-verdict is a verdict.
+verdict is a verdict. These verdicts feed the reflection ritual — the
+per-tome distill → consume → measure pass described in `docs/reflection.md`.
 
 ### The promote path
 

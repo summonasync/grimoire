@@ -84,6 +84,7 @@ internal static class TestServices
             sp.GetRequiredService<IMemoryStore>(),
             sp.GetRequiredService<PersonaService>(),
             sp.GetRequiredService<ITomeManifestStore>(),
+            sp.GetRequiredService<IKnowledgeStore>(),
             sp.GetRequiredService<IClock>(),
             sp.GetRequiredService<MemoryEngineOptions>()));
         services.AddSingleton<AutoMemoryImporter>();

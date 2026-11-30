@@ -13,14 +13,18 @@ internal static class BriefOmissionDigest
         IReadOnlyList<BriefOmissionLine> tombstones,
         IReadOnlyList<BriefOmissionLine> journal,
         IReadOnlyList<BriefOmissionLine> daily,
+        IReadOnlyList<BriefOmissionLine> policy,
         MemoryEngineOptions options)
     {
+        // The Facts, Tombstones, Journal, Daily order is a wire contract; Policy appends after it and
+        // never reshuffles the four.
         var sections = new (BriefSection Section, IReadOnlyList<BriefOmissionLine> Lines)[]
         {
             (BriefSection.Facts, SortFacts(facts)),
             (BriefSection.Tombstones, SortTombstones(tombstones)),
             (BriefSection.Journal, SortJournal(journal)),
             (BriefSection.Daily, SortDaily(daily)),
+            (BriefSection.Policy, SortPolicy(policy)),
         };
 
         Dictionary<BriefSection, BriefSectionOmissions>? digest = null;
@@ -65,6 +69,12 @@ internal static class BriefOmissionDigest
             .OrderBy(line => line.GroupRank)
             .ThenBy(line => line.Actor, StringComparer.OrdinalIgnoreCase)
             .ThenBy(line => line.Stamp)
+            .ThenBy(line => line.Id)];
+
+    private static IReadOnlyList<BriefOmissionLine> SortPolicy(IReadOnlyList<BriefOmissionLine> lines) =>
+        [.. lines
+            .OrderByDescending(line => line.Score)
+            .ThenByDescending(line => line.Stamp)
             .ThenBy(line => line.Id)];
 
     private static BriefOmittedRecord Shape(BriefOmissionLine line, MemoryEngineOptions options)

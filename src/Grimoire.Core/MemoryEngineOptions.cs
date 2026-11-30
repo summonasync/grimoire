@@ -34,6 +34,8 @@ public sealed record MemoryEngineOptions
 
     public CompactionOptions Compaction { get; init; } = new();
 
+    public int ReflectionDueThreshold { get; init; } = 10;
+
     public int RecallOversampling { get; init; } = 3;
 
     public double RecallForeignProjectFactor { get; init; } = 0.6;
@@ -57,6 +59,10 @@ public sealed record MemoryEngineOptions
     public int BriefDailyMaxEntryChars { get; init; } = 1500;
 
     public int BriefDailyMaxTotalChars { get; init; } = 6000;
+
+    public int PolicyMaxCount { get; init; } = 3;
+
+    public int PolicyMaxTotalChars { get; init; } = 500;
 
     public double DigestSimilarityThreshold { get; init; } = 0.60;
 

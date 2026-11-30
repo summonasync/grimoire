@@ -43,7 +43,9 @@
       "body": "string",
       "confidence": "number",
       "createdAt": "string",
+      "failedCount": "number",
       "id": "string",
+      "lastOutcomeAt": "string",
       "source": "string",
       "tags": {
         "arrayOf": "string"
@@ -51,7 +53,8 @@
       "title": "string",
       "tome": "string",
       "updatedAt": "string",
-      "version": "number"
+      "version": "number",
+      "workedCount": "number"
     },
     "versions": {
       "arrayOf": {

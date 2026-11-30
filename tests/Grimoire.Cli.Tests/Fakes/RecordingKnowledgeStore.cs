@@ -9,6 +9,8 @@ internal sealed class RecordingKnowledgeStore(FakeClock clock) : IKnowledgeStore
 
     private readonly Dictionary<Guid, List<KnowledgeRecordVersion>> _versions = [];
 
+    private readonly List<KnowledgeOutcome> _outcomes = [];
+
     public List<KnowledgeRecordInput> Saves { get; } = [];
 
     public Task<KnowledgeRecord> SaveAsync(KnowledgeRecordInput input, CancellationToken cancellationToken)
@@ -143,6 +145,20 @@ internal sealed class RecordingKnowledgeStore(FakeClock clock) : IKnowledgeStore
         return Task.FromResult<IReadOnlyList<KnowledgeRecord>>(records);
     }
 
+    public List<string> PolicyQueries { get; } = [];
+
+    public Task<IReadOnlyList<KnowledgeRecord>> PolicyAsync(string domain, CancellationToken cancellationToken)
+    {
+        PolicyQueries.Add(domain);
+        var records = _records.Values
+            .Where(record => record.Domain == domain)
+            .Where(record => record.Tags.Contains(KnowledgeTags.Policy))
+            .OrderByDescending(record => record.FailedCount)
+            .ThenByDescending(record => record.Confidence)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<KnowledgeRecord>>(records);
+    }
+
     public Task<KnowledgeEdge> LinkAsync(KnowledgeEdgeInput edge, CancellationToken cancellationToken)
     {
         var missing = new[] { edge.FromId, edge.ToId }
@@ -169,8 +185,14 @@ internal sealed class RecordingKnowledgeStore(FakeClock clock) : IKnowledgeStore
     public Task<IReadOnlyList<KnowledgeEdge>> GetEdgesAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<KnowledgeEdge>>([]);
 
-    public Task<KnowledgeOutcome> AddOutcomeAsync(KnowledgeOutcomeInput outcome, CancellationToken cancellationToken) =>
-        Task.FromResult(new KnowledgeOutcome
+    public Task<KnowledgeOutcome> AddOutcomeAsync(KnowledgeOutcomeInput outcome, CancellationToken cancellationToken)
+    {
+        if (!_records.TryGetValue(outcome.RecordId, out var tracked))
+        {
+            throw new KnowledgeRecordNotFoundException(outcome.RecordId);
+        }
+
+        var recorded = new KnowledgeOutcome
         {
             Id = Guid.NewGuid(),
             RecordId = outcome.RecordId,
@@ -178,8 +200,23 @@ internal sealed class RecordingKnowledgeStore(FakeClock clock) : IKnowledgeStore
             Note = outcome.Note,
             Actor = outcome.Actor,
             CreatedAt = clock.UtcNow,
-        });
+        };
+        _outcomes.Add(recorded);
+        _records[outcome.RecordId] = tracked with
+        {
+            WorkedCount = tracked.WorkedCount + (recorded.Verdict.Equals("Worked", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+            FailedCount = tracked.FailedCount + (recorded.Verdict.Equals("Failed", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+            LastOutcomeAt = recorded.CreatedAt,
+        };
+        return Task.FromResult(recorded);
+    }
 
-    public Task<IReadOnlyList<KnowledgeOutcome>> GetOutcomesAsync(Guid id, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<KnowledgeOutcome>>([]);
+    public Task<IReadOnlyList<KnowledgeOutcome>> GetOutcomesAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var outcomes = _outcomes
+            .Where(outcome => outcome.RecordId == id)
+            .OrderByDescending(outcome => outcome.CreatedAt)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<KnowledgeOutcome>>(outcomes);
+    }
 }

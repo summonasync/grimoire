@@ -26,7 +26,7 @@ internal static class KnowledgeTable
         }
     }
 
-    private static string[] Headers() => ["id", "tome", "v", "conf", "updated", "actor", "title"];
+    private static string[] Headers() => ["id", "tome", "v", "conf", "ok", "fail", "updated", "actor", "title"];
 
     private static string[] Cells(KnowledgeRecord record) =>
     [
@@ -34,6 +34,8 @@ internal static class KnowledgeTable
         record.Domain,
         record.Version.ToString(),
         record.Confidence.ToString("F2"),
+        record.WorkedCount.ToString(),
+        record.FailedCount.ToString(),
         record.UpdatedAt.ToString("u"),
         record.Actor.ToString(),
         record.Title,

@@ -17,6 +17,7 @@ internal static class BriefBudget
             services.GetRequiredService<IMemoryStore>(),
             services.GetRequiredService<PersonaService>(),
             services.GetRequiredService<ITomeManifestStore>(),
+            services.GetRequiredService<IKnowledgeStore>(),
             services.GetRequiredService<IClock>(),
             options with
             {

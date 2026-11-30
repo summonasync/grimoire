@@ -23,6 +23,9 @@ internal static class KnowledgeRowMapper
             CreatedAt = ReadMoment(reader, "created_at"),
             UpdatedAt = ReadMoment(reader, "updated_at"),
             Version = reader.GetInt32(reader.GetOrdinal("version")),
+            WorkedCount = reader.GetInt32(reader.GetOrdinal("worked_count")),
+            FailedCount = reader.GetInt32(reader.GetOrdinal("failed_count")),
+            LastOutcomeAt = ReadOptionalMoment(reader, "last_outcome_at"),
         };
     }
 
@@ -86,6 +89,14 @@ internal static class KnowledgeRowMapper
     {
         var text = reader.GetString(reader.GetOrdinal(column));
         return DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+    }
+
+    private static DateTimeOffset? ReadOptionalMoment(SqliteDataReader reader, string column)
+    {
+        var ordinal = reader.GetOrdinal(column);
+        return reader.IsDBNull(ordinal)
+            ? null
+            : DateTimeOffset.Parse(reader.GetString(ordinal), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 
     private static string? ReadOptional(SqliteDataReader reader, string column)

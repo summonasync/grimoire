@@ -46,6 +46,9 @@ so this one key is edited in the file directly.
 | `reindexBatchSize` | 64 | points per reindex batch |
 | `dailyTag` | `daily-notes` | tag the daily write-once path stamps |
 | `dailyTimeZone` | none (machine local) | zone for day-window math; a dead IANA id gets a named warning, not a silent fallback |
+| `policyMaxCount` | 3 | knowledge records tagged `policy` the brief's policy section may render |
+| `policyMaxTotalChars` | 500 | char purse of the brief's policy section; it never touches the facts budget |
+| `reflectionDueThreshold` | 10 | pending compaction entries at which the brief's `compactionDue` block gains `reflectionDue: true`; below it the key is absent |
 
 ### `serve`
 | Key | Default | Meaning |

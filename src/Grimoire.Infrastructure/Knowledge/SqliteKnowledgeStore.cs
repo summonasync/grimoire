@@ -11,7 +11,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
 
     private const string RecordColumns = """
         r.id, r.domain, r.title, r.body, r.tags, r.source, r.confidence, r.actor_alias, r.actor_vendor,
-        r.created_at, r.updated_at, r.version
+        r.created_at, r.updated_at, r.version, r.worked_count, r.failed_count, r.last_outcome_at
         """;
 
     private const string SearchSql = $"""
@@ -38,6 +38,14 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         WHERE r.domain = $domain
         ORDER BY r.confidence DESC, r.updated_at DESC, r.rowid DESC
         LIMIT $limit;
+        """;
+
+    private const string PolicySql = $"""
+        SELECT {RecordColumns}
+        FROM knowledge_records AS r
+        WHERE r.domain = $domain
+          AND EXISTS (SELECT 1 FROM json_each(r.tags) WHERE json_each.value = $tag)
+        ORDER BY r.failed_count DESC, r.confidence DESC, r.rowid DESC;
         """;
 
     private const string SourceSql = $"""
@@ -227,6 +235,23 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
         return records;
     }
 
+    public async Task<IReadOnlyList<KnowledgeRecord>> PolicyAsync(string domain, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(domain);
+        await using var connection = Open();
+        await using var command = Command(connection, PolicySql);
+        Bind(command, "$domain", domain);
+        Bind(command, "$tag", KnowledgeTags.Policy);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var records = new List<KnowledgeRecord>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            records.Add(KnowledgeRowMapper.Record(reader));
+        }
+
+        return records;
+    }
+
     public async Task<KnowledgeEdge> LinkAsync(KnowledgeEdgeInput edge, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(edge);
@@ -321,6 +346,21 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             Bind(command, "$note", recorded.Note);
             BindActor(command, recorded.Actor);
             Bind(command, "$created_at", Moment(recorded.CreatedAt));
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await using (var command = Command(connection, """
+            UPDATE knowledge_records
+            SET worked_count = worked_count + $worked,
+                failed_count = failed_count + $failed,
+                last_outcome_at = $last_outcome_at
+            WHERE id = $id;
+            """, transaction))
+        {
+            Bind(command, "$worked", Matches(recorded.Verdict, KnowledgeVerdict.Worked) ? 1 : 0);
+            Bind(command, "$failed", Matches(recorded.Verdict, KnowledgeVerdict.Failed) ? 1 : 0);
+            Bind(command, "$last_outcome_at", Moment(recorded.CreatedAt));
+            Bind(command, "$id", recorded.RecordId.ToString());
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
@@ -572,6 +612,9 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
     }
 
     private static string Moment(DateTimeOffset moment) => moment.ToString("O", CultureInfo.InvariantCulture);
+
+    private static bool Matches(string verdict, KnowledgeVerdict expected) =>
+        verdict.Equals(expected.ToString(), StringComparison.OrdinalIgnoreCase);
 
     private static string RequireText(string value, [CallerArgumentExpression(nameof(value))] string? name = null) =>
         string.IsNullOrWhiteSpace(value)

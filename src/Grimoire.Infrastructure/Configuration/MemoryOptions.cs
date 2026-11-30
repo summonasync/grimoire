@@ -23,4 +23,10 @@ public sealed record MemoryOptions
     public string DailyTag { get; init; } = "daily-notes";
 
     public string? DailyTimeZone { get; init; }
+
+    public int PolicyMaxCount { get; init; } = 3;
+
+    public int PolicyMaxTotalChars { get; init; } = 500;
+
+    public int ReflectionDueThreshold { get; init; } = 10;
 }

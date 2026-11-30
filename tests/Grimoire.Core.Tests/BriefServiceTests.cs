@@ -19,7 +19,11 @@ public sealed class BriefServiceTests
 
     private readonly FakeClock _clock = new();
 
+    private readonly FakeKnowledgeStore _knowledge;
+
     private readonly FakeEmbeddingProvider _embeddings = new(Vectors);
+
+    public BriefServiceTests() => _knowledge = new FakeKnowledgeStore(_clock);
 
     private readonly FakeTomeManifestStore _manifests = new();
 
@@ -65,6 +69,33 @@ public sealed class BriefServiceTests
 
         brief.CompactionDue.ShouldNotBeNull();
         brief.CompactionDue!.PendingEntries.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Brief_PendingEntriesAtTheReflectionThreshold_MarksReflectionDue()
+    {
+        SeedStaleJournal("wired serilog twice", [1f, 0.05f, 0f]);
+        SeedStaleJournal("wired serilog again", [1f, 0.05f, 0.05f]);
+
+        var brief = await Service(new MemoryEngineOptions { ReflectionDueThreshold = 2 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.CompactionDue.ShouldNotBeNull();
+        brief.CompactionDue!.ReflectionDue.ShouldBeTrue(
+            customMessage: "the marker fires at the threshold itself, the comparison is >= not >");
+    }
+
+    [Fact]
+    public async Task Brief_PendingEntriesBelowTheReflectionThreshold_StaysUnmarked()
+    {
+        SeedStaleJournal("wired serilog twice", [1f, 0.05f, 0f]);
+        SeedStaleJournal("wired serilog again", [1f, 0.05f, 0.05f]);
+
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        brief.CompactionDue.ShouldNotBeNull();
+        brief.CompactionDue!.PendingEntries.ShouldBe(2);
+        brief.CompactionDue!.ReflectionDue.ShouldBeFalse();
     }
 
     [Fact]
@@ -1538,6 +1569,145 @@ public sealed class BriefServiceTests
         section.Dropped.ShouldNotContain(line => line.MemoryId == friday.Id);
     }
 
+    [Fact]
+    public async Task Brief_PolicyTaggedKnowledge_RendersTheSectionOrderedByConfidenceThenRecency()
+    {
+        var strong = SeedPolicy(new string('a', 20), confidence: 0.9, updated: FakeClock.DefaultStart.AddHours(-9), worked: 3, failed: 1);
+        var newer = SeedPolicy(new string('b', 20), confidence: 0.9, updated: FakeClock.DefaultStart.AddHours(-1));
+        var weak = SeedPolicy(new string('c', 20), confidence: 0.4, updated: FakeClock.DefaultStart);
+        SeedPolicy(new string('d', 20), confidence: 0.9, domain: "alpha");
+        SeedPolicy(new string('e', 20), confidence: 0.9, tags: ["release"]);
+
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBe(BriefSectionState.Populated);
+        brief.PolicyItems!.Select(entry => entry.Id).ShouldBe([newer.Id, strong.Id, weak.Id]);
+        var rendered = brief.PolicyItems!.Single(entry => entry.Id == strong.Id);
+        rendered.Confidence.ShouldBe(0.9);
+        rendered.WorkedCount.ShouldBe(3);
+        rendered.FailedCount.ShouldBe(1);
+        rendered.Title.ShouldBe("policy rule");
+        rendered.Body.ShouldBe(new string('a', 20));
+    }
+
+    [Fact]
+    public async Task Brief_PolicyCap_TakesTheTopCountAndLeavesTheTrimOutOfTheDigest()
+    {
+        for (var index = 0; index < 5; index++)
+        {
+            SeedPolicy(new string((char)('a' + index), 10), confidence: 1 - index * 0.1,
+                updated: FakeClock.DefaultStart.AddHours(-index));
+        }
+
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBe(BriefSectionState.Populated);
+        brief.PolicyItems!.Count.ShouldBe(3);
+        brief.OmissionDigest.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Brief_PolicySection_NeverConsumesTheSharedFactsPurse()
+    {
+        SeedIn(_store, new string('f', 40), kind: MemoryKind.Fact, importance: 1, id: StableId(1));
+        SeedIn(_store, new string('j', 50), created: FakeClock.DefaultStart.AddHours(-1), id: StableId(2));
+        SeedPolicy(new string('p', 80), confidence: 0.9);
+
+        var brief = await Service(new MemoryEngineOptions { BriefMaxTotalChars = 100, PolicyMaxTotalChars = 100 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.FactsState.ShouldBe(BriefSectionState.Populated);
+        brief.Facts.Single().Content.ShouldBe(new string('f', 40));
+        brief.PolicyState.ShouldBe(BriefSectionState.Populated);
+        // journal only fits the 60 chars the fact left behind because policy spent its own purse
+        brief.JournalState.ShouldBe(BriefSectionState.Populated);
+    }
+
+    [Fact]
+    public async Task Brief_PolicyOverItsPurse_IsOmittedAndNamedInOmitted()
+    {
+        var first = SeedPolicy(new string('a', 60), confidence: 0.9, updated: FakeClock.DefaultStart.AddHours(-1));
+        var second = SeedPolicy(new string('b', 50), confidence: 0.8, updated: FakeClock.DefaultStart.AddHours(-2));
+
+        var brief = await Service(new MemoryEngineOptions { PolicyMaxTotalChars = 40 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBe(BriefSectionState.Omitted);
+        brief.PolicyItems.ShouldNotBeNull().ShouldBeEmpty();
+        brief.Omitted.ShouldBe([BriefSection.Policy]);
+        var section = brief.OmissionDigest![BriefSection.Policy];
+        section.Count.ShouldBe(2);
+        section.Dropped.Select(line => line.MemoryId).ShouldBe([first.Id, second.Id]);
+        section.Dropped.ShouldAllBe(line => line.Reason == BriefOmissionReason.SectionBudget);
+    }
+
+    [Fact]
+    public async Task Brief_PolicyBodyUnderTheNeverTruncateFloor_StaysWholeAndOvershootsIntoTheDigest()
+    {
+        var body = new string('s', 250);
+        SeedPolicy(body, confidence: 0.9);
+
+        var brief = await Service(new MemoryEngineOptions { PolicyMaxTotalChars = 100 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBe(BriefSectionState.Omitted);
+        brief.OmissionDigest![BriefSection.Policy].Dropped.Single().Excerpt.ShouldBe(body);
+    }
+
+    [Fact]
+    public async Task Brief_PolicyBodyOverThePurseCap_IsCutWithTheTruncatedFlag()
+    {
+        SeedPolicy(new string('b', 700), confidence: 0.9);
+
+        var brief = await Service(new MemoryEngineOptions { PolicyMaxTotalChars = 500 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBe(BriefSectionState.Populated);
+        var entry = brief.PolicyItems!.Single();
+        entry.Truncated.ShouldBeTrue();
+        entry.Body.Length.ShouldBe(500);
+    }
+
+    [Fact]
+    public async Task Brief_PolicyBindsToTheResolvedTomeNotTheDefaultOne()
+    {
+        SeedPolicy(new string('a', 10), confidence: 0.9);
+        var alpha = SeedPolicy(new string('b', 10), confidence: 0.9, domain: "alpha");
+
+        var briefed = await Service().BriefAsync(Query(tome: "alpha"), CancellationToken.None);
+
+        briefed.PolicyItems!.Select(entry => entry.Id).ShouldBe([alpha.Id]);
+    }
+
+    [Fact]
+    public async Task Brief_TomeWithoutPolicyRecords_SerializesNoPolicyKey()
+    {
+        SeedSnapshotFixture(_store, _manifests);
+
+        var brief = await Service(new MemoryEngineOptions { DailyTimeZone = "Europe/Moscow" })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.PolicyState.ShouldBeNull();
+        brief.PolicyItems.ShouldBeNull();
+        CanonicalPayload(brief).ShouldNotContain("\"Policy\"");
+    }
+
+    [Fact]
+    public async Task Brief_OmissionDigest_PolicyAppendsAfterDaily()
+    {
+        var store = new FakeMemoryStore();
+        SeedDailyNote(store, new string('d', 40), Utc(2026, 11, 9, 5), "medivh", "claude");
+        var rule = SeedPolicy(new string('p', 60), confidence: 0.9, updated: FakeClock.DefaultStart.AddHours(-1));
+
+        var options = DailyOptions(totalCap: 20) with { PolicyMaxTotalChars = 40 };
+        var brief = await ServiceAt(MoscowMondayUtc, store, options)
+            .BriefAsync(Query(daily: true), CancellationToken.None);
+
+        brief.Omitted.ShouldBe([BriefSection.Daily, BriefSection.Policy]);
+        brief.OmissionDigest!.Keys.ShouldBe([BriefSection.Daily, BriefSection.Policy]);
+        brief.OmissionDigest[BriefSection.Policy].Dropped.Select(line => line.MemoryId).ShouldBe([rule.Id]);
+    }
+
     private static readonly DateTimeOffset MoscowMondayUtc = new(2026, 11, 9, 7, 0, 0, TimeSpan.Zero);
 
     private static void PayloadMatchesSnapshot(BriefResult brief, string hash)
@@ -1629,7 +1799,7 @@ public sealed class BriefServiceTests
     };
 
     private BriefService Service(MemoryEngineOptions? options = null) =>
-        new(_store, new PersonaService(_store, _embeddings, _clock), _manifests, _clock, options);
+        new(_store, new PersonaService(_store, _embeddings, _clock), _manifests, _knowledge, _clock, options);
 
     private BriefService ServiceAt(
         DateTimeOffset now,
@@ -1639,6 +1809,7 @@ public sealed class BriefServiceTests
         new(store,
             new PersonaService(store, _embeddings, new FakeClock(now)),
             manifests ?? _manifests,
+            _knowledge,
             new FakeClock(now),
             options);
 
@@ -1745,6 +1916,35 @@ public sealed class BriefServiceTests
             projectId: "grimoire",
             tome: tome);
         _store.Seed(record, vector);
+        return record;
+    }
+
+    private KnowledgeRecord SeedPolicy(
+        string body,
+        double confidence = 0.5,
+        DateTimeOffset? updated = null,
+        int worked = 0,
+        int failed = 0,
+        string? domain = null,
+        IReadOnlyList<string>? tags = null,
+        Guid? id = null)
+    {
+        var record = new KnowledgeRecord
+        {
+            Id = id ?? Guid.NewGuid(),
+            Domain = domain ?? TomeKey.DefaultTome,
+            Title = "policy rule",
+            Body = body,
+            Tags = tags ?? ["policy"],
+            Confidence = confidence,
+            Actor = MemoryActor.Agent("medivh", "claude"),
+            CreatedAt = updated ?? FakeClock.DefaultStart,
+            UpdatedAt = updated ?? FakeClock.DefaultStart,
+            Version = 1,
+            WorkedCount = worked,
+            FailedCount = failed,
+        };
+        _knowledge.Seed(record);
         return record;
     }
 

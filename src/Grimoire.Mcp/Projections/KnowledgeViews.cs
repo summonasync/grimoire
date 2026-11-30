@@ -16,6 +16,9 @@ internal static class KnowledgeViews
         CreatedAt = record.CreatedAt,
         UpdatedAt = record.UpdatedAt,
         Version = record.Version,
+        WorkedCount = Outcomed(record) ? record.WorkedCount : null,
+        FailedCount = Outcomed(record) ? record.FailedCount : null,
+        LastOutcomeAt = record.LastOutcomeAt,
     };
 
     public static KnowledgeSearchHit Hit(KnowledgeMatch match) => new()
@@ -46,7 +49,12 @@ internal static class KnowledgeViews
         CreatedAt = record.CreatedAt,
         UpdatedAt = record.UpdatedAt,
         Version = record.Version,
+        WorkedCount = Outcomed(record) ? record.WorkedCount : null,
+        FailedCount = Outcomed(record) ? record.FailedCount : null,
+        LastOutcomeAt = record.LastOutcomeAt,
     };
+
+    private static bool Outcomed(KnowledgeRecord record) => record.LastOutcomeAt is not null;
 
     public static KnowledgeVersionView Version(KnowledgeRecordVersion version) => new()
     {

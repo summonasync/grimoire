@@ -93,6 +93,7 @@ grimoire brief --daily    # the same day folded into the startup brief
 | [docs/installation.md](docs/installation.md) | binary channel per OS, from source, first run |
 | [docs/agent-wiring.md](docs/agent-wiring.md) | MCP registration, actor/tome chains, teaching block, SessionStart hook |
 | [docs/how-it-works.md](docs/how-it-works.md) | memory model, tomes, scoring, corrections, brief budget, handshakes, knowledge store, tool table |
+| [docs/reflection.md](docs/reflection.md) | the reflection ritual: outcomes on policy records, distill → consume → measure, replay discipline, signals |
 | [docs/configuration.md](docs/configuration.md) | every key, default, env override and refusal |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | missing model, dead stores, port fights, SPA skew |
 | [docs/platform-support.md](docs/platform-support.md) | what runs where — honestly |

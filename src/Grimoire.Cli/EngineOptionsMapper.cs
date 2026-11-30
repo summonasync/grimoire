@@ -24,6 +24,9 @@ internal static class EngineOptionsMapper
         TombstoneRetentionDays = options.TombstoneRetentionDays,
         DailyTag = options.DailyTag,
         DailyTimeZone = options.DailyTimeZone,
+        PolicyMaxCount = options.PolicyMaxCount,
+        PolicyMaxTotalChars = options.PolicyMaxTotalChars,
+        ReflectionDueThreshold = options.ReflectionDueThreshold,
         ReindexBatchSize = Math.Max(1, options.ReindexBatchSize),
     };
 }
