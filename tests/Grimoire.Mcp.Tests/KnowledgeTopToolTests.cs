@@ -51,6 +51,47 @@ public sealed class KnowledgeTopToolTests
     }
 
     [Fact]
+    public async Task Top_OutcomedRecord_CarriesAggregatesWhileUntouchedStaysClean()
+    {
+        await using var session = await McpTestSession.StartAsync();
+        var outcomed = await session.Knowledge.SaveAsync(new KnowledgeRecordInput
+        {
+            Domain = McpTestSession.ClientActor,
+            Title = "outcomed fact",
+            Body = "carries verdicts on the record",
+            Confidence = 0.9,
+            Actor = MemoryActor.Human,
+        }, CancellationToken.None);
+        await SeedAsync(session, "untouched fact", confidence: 0.4);
+        await session.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput
+        {
+            RecordId = outcomed.Id,
+            Verdict = "Worked",
+            Actor = MemoryActor.Human,
+        }, CancellationToken.None);
+        session.Clock.UtcNow = session.Clock.UtcNow.AddHours(1);
+        await session.Knowledge.AddOutcomeAsync(new KnowledgeOutcomeInput
+        {
+            RecordId = outcomed.Id,
+            Verdict = "Failed",
+            Actor = MemoryActor.Human,
+        }, CancellationToken.None);
+
+        var result = await session.Client.CallToolAsync("kn_top", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var records = result.Payload().GetProperty("records").EnumerateArray().ToList();
+        var counted = records.Single(record => record.GetProperty("id").GetGuid() == outcomed.Id);
+        counted.GetProperty("workedCount").GetInt32().ShouldBe(1);
+        counted.GetProperty("failedCount").GetInt32().ShouldBe(1);
+        counted.GetProperty("lastOutcomeAt").GetString().ShouldNotBeNull();
+        var clean = records.Single(record => record.GetProperty("id").GetGuid() != outcomed.Id);
+        clean.TryGetProperty("workedCount", out _).ShouldBeFalse();
+        clean.TryGetProperty("failedCount", out _).ShouldBeFalse();
+        clean.TryGetProperty("lastOutcomeAt", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Top_NonPositiveLimit_FailsNamingTheLimit()
     {
         await using var session = await McpTestSession.StartAsync();

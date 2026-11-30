@@ -11,7 +11,7 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
 
     private const string RecordColumns = """
         r.id, r.domain, r.title, r.body, r.tags, r.source, r.confidence, r.actor_alias, r.actor_vendor,
-        r.created_at, r.updated_at, r.version
+        r.created_at, r.updated_at, r.version, r.worked_count, r.failed_count, r.last_outcome_at
         """;
 
     private const string SearchSql = $"""
@@ -324,6 +324,21 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        await using (var command = Command(connection, """
+            UPDATE knowledge_records
+            SET worked_count = worked_count + $worked,
+                failed_count = failed_count + $failed,
+                last_outcome_at = $last_outcome_at
+            WHERE id = $id;
+            """, transaction))
+        {
+            Bind(command, "$worked", Matches(recorded.Verdict, KnowledgeVerdict.Worked) ? 1 : 0);
+            Bind(command, "$failed", Matches(recorded.Verdict, KnowledgeVerdict.Failed) ? 1 : 0);
+            Bind(command, "$last_outcome_at", Moment(recorded.CreatedAt));
+            Bind(command, "$id", recorded.RecordId.ToString());
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return recorded;
     }
@@ -572,6 +587,9 @@ public sealed class SqliteKnowledgeStore : IKnowledgeStore
     }
 
     private static string Moment(DateTimeOffset moment) => moment.ToString("O", CultureInfo.InvariantCulture);
+
+    private static bool Matches(string verdict, KnowledgeVerdict expected) =>
+        verdict.Equals(expected.ToString(), StringComparison.OrdinalIgnoreCase);
 
     private static string RequireText(string value, [CallerArgumentExpression(nameof(value))] string? name = null) =>
         string.IsNullOrWhiteSpace(value)

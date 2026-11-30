@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Grimoire.Mcp.Projections;
 
 internal sealed record KnowledgeRecordView
@@ -21,4 +23,13 @@ internal sealed record KnowledgeRecordView
     public required DateTimeOffset UpdatedAt { get; init; }
 
     public required int Version { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? WorkedCount { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? FailedCount { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastOutcomeAt { get; init; }
 }

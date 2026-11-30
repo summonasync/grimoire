@@ -23,4 +23,10 @@ public sealed record KnowledgeRecord
     public required DateTimeOffset UpdatedAt { get; init; }
 
     public required int Version { get; init; }
+
+    public int WorkedCount { get; init; }
+
+    public int FailedCount { get; init; }
+
+    public DateTimeOffset? LastOutcomeAt { get; init; }
 }

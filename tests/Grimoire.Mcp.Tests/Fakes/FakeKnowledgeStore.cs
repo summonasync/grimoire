@@ -123,7 +123,7 @@ internal sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
 
     public Task<KnowledgeOutcome> AddOutcomeAsync(KnowledgeOutcomeInput outcome, CancellationToken cancellationToken)
     {
-        if (!_records.ContainsKey(outcome.RecordId))
+        if (!_records.TryGetValue(outcome.RecordId, out var tracked))
         {
             throw new KnowledgeRecordNotFoundException(outcome.RecordId);
         }
@@ -138,6 +138,12 @@ internal sealed class FakeKnowledgeStore(FakeClock clock) : IKnowledgeStore
             CreatedAt = clock.UtcNow,
         };
         _outcomes.Add(recorded);
+        _records[outcome.RecordId] = tracked with
+        {
+            WorkedCount = tracked.WorkedCount + (recorded.Verdict.Equals("Worked", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+            FailedCount = tracked.FailedCount + (recorded.Verdict.Equals("Failed", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+            LastOutcomeAt = recorded.CreatedAt,
+        };
         return Task.FromResult(recorded);
     }
 

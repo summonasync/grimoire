@@ -45,6 +45,9 @@ public sealed class KnowledgeGetToolTests
         payload.GetProperty("record").GetProperty("title").GetString().ShouldBe("rewritten fact");
         payload.GetProperty("record").GetProperty("body").GetString().ShouldBe("body v2");
         payload.GetProperty("record").GetProperty("version").GetInt32().ShouldBe(2);
+        payload.GetProperty("record").GetProperty("workedCount").GetInt32().ShouldBe(1);
+        payload.GetProperty("record").GetProperty("failedCount").GetInt32().ShouldBe(0);
+        payload.GetProperty("record").GetProperty("lastOutcomeAt").GetString().ShouldNotBeNull();
         payload.GetProperty("versions").GetArrayLength().ShouldBe(1);
         payload.GetProperty("versions")[0].GetProperty("version").GetInt32().ShouldBe(1);
         payload.GetProperty("versions")[0].GetProperty("title").GetString().ShouldBe("original fact");

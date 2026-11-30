@@ -88,6 +88,11 @@ internal sealed class KnowledgeGet(CliEnvironment environment)
     {
         var outcomes = await store.GetOutcomesAsync(record.Id, cancellationToken);
         output.WriteLine("outcomes:");
+        if (record.LastOutcomeAt is { } last)
+        {
+            output.WriteLine($"  worked: {record.WorkedCount} failed: {record.FailedCount} last: {last:u}");
+        }
+
         if (outcomes.Count == 0)
         {
             output.WriteLine("  (none)");

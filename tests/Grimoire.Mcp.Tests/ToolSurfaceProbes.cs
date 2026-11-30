@@ -207,6 +207,13 @@ internal static class ToolSurfaceProbes
             Actor = MemoryActor.Agent("probe-alias", "probe-vendor"),
         }, CancellationToken.None);
 
+        await Probe(session, probes, "kn_outcome", new Dictionary<string, object?>
+        {
+            ["id"] = knowledgeFact.Id.ToString(),
+            ["verdict"] = "Worked",
+            ["note"] = "applied while shipping the probe",
+        });
+
         await Probe(session, probes, "kn_top", new Dictionary<string, object?>
         {
             ["tome"] = "probe-tome",
@@ -234,13 +241,6 @@ internal static class ToolSurfaceProbes
             ["fromId"] = knowledgeFact.Id.ToString(),
             ["toId"] = knowledgeSibling.Id.ToString(),
             ["relation"] = "supports",
-        });
-
-        await Probe(session, probes, "kn_outcome", new Dictionary<string, object?>
-        {
-            ["id"] = knowledgeFact.Id.ToString(),
-            ["verdict"] = "Worked",
-            ["note"] = "applied while shipping the probe",
         });
 
         await Probe(session, probes, "kn_get", new Dictionary<string, object?>

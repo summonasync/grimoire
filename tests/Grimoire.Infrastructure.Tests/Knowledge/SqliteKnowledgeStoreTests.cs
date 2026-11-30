@@ -205,6 +205,144 @@ public sealed class SqliteKnowledgeStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task AddOutcome_IncrementsWorkedAndFailedCountsOnTheRecord()
+    {
+        var record = await _store.SaveAsync(Input("Counted record", "verdicts land as denormalized counts."), CancellationToken.None);
+
+        await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = record.Id, Verdict = "Worked", Actor = Actor }, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = record.Id, Verdict = "worked", Actor = Actor }, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(10));
+        await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = record.Id, Verdict = "Failed", Actor = Actor }, CancellationToken.None);
+
+        var read = await _store.GetAsync(record.Id, CancellationToken.None);
+        read.ShouldNotBeNull();
+        read.WorkedCount.ShouldBe(2);
+        read.FailedCount.ShouldBe(1);
+        read.LastOutcomeAt.ShouldBe(_clock.UtcNow);
+    }
+
+    [Fact]
+    public async Task AddOutcome_NeutralVerdict_MovesOnlyTheRecencyMarker()
+    {
+        var record = await _store.SaveAsync(Input("Neutral record", "neither praise nor blame."), CancellationToken.None);
+
+        await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = record.Id, Verdict = "Neutral", Actor = Actor }, CancellationToken.None);
+
+        var read = await _store.GetAsync(record.Id, CancellationToken.None);
+        read.ShouldNotBeNull();
+        read.WorkedCount.ShouldBe(0);
+        read.FailedCount.ShouldBe(0);
+        read.LastOutcomeAt.ShouldBe(_clock.UtcNow);
+    }
+
+    [Fact]
+    public async Task Save_Rewrite_KeepsTheOutcomeAggregates()
+    {
+        var saved = await _store.SaveAsync(Input("Stable counts", "a rewrite never revisits the verdicts."), CancellationToken.None);
+        await _store.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = saved.Id, Verdict = "Worked", Actor = Actor }, CancellationToken.None);
+
+        _clock.Advance(TimeSpan.FromHours(2));
+        await _store.SaveAsync(Input("Stable counts", "rewritten body") with { Id = saved.Id }, CancellationToken.None);
+
+        var read = await _store.GetAsync(saved.Id, CancellationToken.None);
+        read.ShouldNotBeNull();
+        read.Version.ShouldBe(2);
+        read.WorkedCount.ShouldBe(1);
+        read.FailedCount.ShouldBe(0);
+        read.LastOutcomeAt.ShouldBe(FakeClock.DefaultStart);
+    }
+
+    [Fact]
+    public async Task Open_DatabaseFromThe071Shape_MigratesColumnsAndRecountsFromEvents()
+    {
+        var legacyPath = Path.Combine(_directory, "legacy.db");
+        var recordId = Guid.NewGuid();
+        CreateLegacyDatabase(legacyPath);
+        SeedLegacyRecord(legacyPath, recordId);
+        SeedLegacyOutcome(legacyPath, recordId, "Worked", "2026-11-20T10:00:00.0000000+00:00");
+        SeedLegacyOutcome(legacyPath, recordId, "failed", "2026-11-21T10:00:00.0000000+00:00");
+
+        var migrated = new SqliteKnowledgeStore(legacyPath, _clock);
+
+        var read = await migrated.GetAsync(recordId, CancellationToken.None);
+        read.ShouldNotBeNull();
+        read.Title.ShouldBe("Legacy survivor");
+        read.WorkedCount.ShouldBe(1);
+        read.FailedCount.ShouldBe(1);
+        read.LastOutcomeAt.ShouldBe(new DateTimeOffset(2026, 11, 21, 10, 0, 0, TimeSpan.Zero));
+
+        _clock.Advance(TimeSpan.FromHours(5));
+        await migrated.AddOutcomeAsync(new KnowledgeOutcomeInput { RecordId = recordId, Verdict = "Worked", Actor = Actor }, CancellationToken.None);
+
+        (await migrated.GetAsync(recordId, CancellationToken.None)).ShouldNotBeNull()
+            .WorkedCount.ShouldBe(2);
+    }
+
+    private static void CreateLegacyDatabase(string path)
+    {
+        using var connection = new SqliteConnection($"Data Source={path}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE knowledge_records (
+                id TEXT NOT NULL PRIMARY KEY,
+                domain TEXT NOT NULL,
+                title TEXT NOT NULL,
+                body TEXT NOT NULL,
+                tags TEXT NOT NULL,
+                source TEXT,
+                confidence REAL NOT NULL DEFAULT 0.5,
+                actor_alias TEXT NOT NULL,
+                actor_vendor TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                version INTEGER NOT NULL
+            );
+
+            CREATE TABLE knowledge_outcomes (
+                id TEXT NOT NULL PRIMARY KEY,
+                record_id TEXT NOT NULL REFERENCES knowledge_records(id),
+                verdict TEXT NOT NULL,
+                note TEXT,
+                actor_alias TEXT NOT NULL,
+                actor_vendor TEXT,
+                created_at TEXT NOT NULL
+            );
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void SeedLegacyRecord(string path, Guid id)
+    {
+        using var connection = new SqliteConnection($"Data Source={path}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO knowledge_records (id, domain, title, body, tags, source, confidence, actor_alias, actor_vendor, created_at, updated_at, version)
+            VALUES ($id, 'dev', 'Legacy survivor', 'written before the outcome columns existed', '[]', NULL, 0.5, 'human', NULL, '2026-11-19T09:00:00.0000000+00:00', '2026-11-19T09:00:00.0000000+00:00', 1);
+            """;
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.ExecuteNonQuery();
+    }
+
+    private static void SeedLegacyOutcome(string path, Guid recordId, string verdict, string createdAt)
+    {
+        using var connection = new SqliteConnection($"Data Source={path}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO knowledge_outcomes (id, record_id, verdict, note, actor_alias, actor_vendor, created_at)
+            VALUES ($id, $record_id, $verdict, NULL, 'human', NULL, $created_at);
+            """;
+        command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString());
+        command.Parameters.AddWithValue("$record_id", recordId.ToString());
+        command.Parameters.AddWithValue("$verdict", verdict);
+        command.Parameters.AddWithValue("$created_at", createdAt);
+        command.ExecuteNonQuery();
+    }
+
+    [Fact]
     public async Task Link_SameTripleTwice_ReturnsTheExistingEdge()
     {
         var from = await _store.SaveAsync(Input("First", "first body"), CancellationToken.None);
