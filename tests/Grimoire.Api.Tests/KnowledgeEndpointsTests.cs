@@ -541,6 +541,23 @@ public class KnowledgeEndpointsTests
     }
 
     [Theory]
+    [InlineData(1.5)]
+    [InlineData(-0.1)]
+    public async Task Promote_WithConfidenceOutOfRange_Returns400(double confidence)
+    {
+        using var factory = new GrimoireApiFactory();
+
+        var response = await NewClient(factory).PostAsJsonAsync("/api/knowledge/promote", new
+        {
+            sourceMemoryId = Guid.NewGuid(),
+            confidence,
+        });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadError(response)).code.ShouldBe("invalid_confidence");
+    }
+
+    [Theory]
     [InlineData("GET", "/api/knowledge", null)]
     [InlineData("GET", "/api/knowledge/top?tome=dev", null)]
     [InlineData("GET", "/api/knowledge/search?q=pin", null)]

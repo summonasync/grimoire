@@ -128,6 +128,14 @@ internal static class KnowledgeEndpoints
 
         app.MapPost("/api/knowledge/promote", async (PromoteKnowledgeRequest request, CancellationToken cancellationToken) =>
         {
+            if (request.Confidence is < 0 or > 1)
+            {
+                return ApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "invalid_confidence",
+                    $"confidence must be within 0..1 - got '{request.Confidence}'.");
+            }
+
             if (request.Tome is { } requestedTome && !TomeKey.TryNormalize(requestedTome, out _))
             {
                 return ApiResponses.Error(
