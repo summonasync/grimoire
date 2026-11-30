@@ -29,7 +29,7 @@ export function NotTracked({ label, reason, className }: NotTrackedProps) {
 type EmptyStateAction = { label: string; href: string } | { label: string; onClick: () => void };
 
 interface EmptyStateProps {
-  icon?: "search" | "book" | "memories" | "scry" | "filter" | "spark";
+  icon?: "search" | "book" | "memories" | "scry" | "filter" | "spark" | "knowledge";
   title: string;
   reason: string;
   action?: EmptyStateAction;

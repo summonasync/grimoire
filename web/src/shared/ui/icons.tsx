@@ -33,7 +33,8 @@ export type IconName =
   | "database"
   | "menu"
   | "external"
-  | "graph";
+  | "graph"
+  | "knowledge";
 
 const paths: Record<IconName, ReactNode> = {
   console: (
@@ -223,6 +224,13 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M8.5 6.4l7-0.4" />
       <path d="M7.1 8.2l3.8 7.6" />
       <path d="M16.7 10.1l-3.4 5.8" />
+    </>
+  ),
+  knowledge: (
+    <>
+      <path d="M4 5h16v4H4z" />
+      <path d="M6 9v10h12V9" />
+      <path d="M10 13h4" />
     </>
   ),
 };
