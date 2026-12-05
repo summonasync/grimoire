@@ -29,7 +29,7 @@ so this one key is edited in the file directly.
 |---|---|---|
 | `provider` | `ollama` | embeddings adapter: `ollama` (Ollama `/api/embeddings`) or `openai` (any OpenAI-compatible `/v1/embeddings` server — llama.cpp `llama-server`, vLLM, LM Studio) |
 | `model` | `qwen3-embedding` | model name — pulled via `ollama pull` for the ollama provider, served by the endpoint for the openai provider (init checks it, see troubleshooting) |
-| `endpoint` | `http://localhost:11434` | provider URL — Ollama, or the OpenAI-compatible server (llama.cpp defaults to `http://localhost:8082`) |
+| `endpoint` | `http://localhost:11434` | provider URL — Ollama, or the OpenAI-compatible server **root without the `/v1` suffix** (Grimoire appends `/v1/embeddings`; e.g. llama.cpp `llama-server` on its configured `--port`) |
 | `dimensions` | `1024` | vector width; changing `dimensions` **or** `provider` requires `grimoire reindex` |
 
 ### `memory`

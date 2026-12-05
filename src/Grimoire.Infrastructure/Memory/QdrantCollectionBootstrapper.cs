@@ -54,7 +54,7 @@ public sealed class QdrantCollectionBootstrapper(IQdrantVectorDb db, string coll
         if (reindexInProgress && stored is { } running)
         {
             throw new ReindexRequiredException(
-                $"An embedding reindex to '{running.Model}' is in progress — run `grimoire reindex` to resume it. " +
+                $"An embedding reindex to '{running.Label}' is in progress — run `grimoire reindex` to resume it. " +
                 "Operations stay refused until the sweep finishes.");
         }
 

@@ -77,9 +77,10 @@ ollama pull qwen3-embedding
 Ollama is one option, not a requirement: any OpenAI-compatible embeddings
 endpoint works too — llama.cpp `llama-server --embedding`, vLLM, LM Studio.
 Set `embedding.provider` to `openai`, point `embedding.endpoint` at the server
-and name the served model in `embedding.model`; with that setup no Ollama
-container is needed. Switching providers later requires `grimoire reindex`,
-because vectors from different runtimes are not comparable.
+root (Grimoire appends `/v1/embeddings`) and name the served model in
+`embedding.model`; with that setup no Ollama container is needed. Switching
+providers later requires `grimoire reindex`, because vectors from different
+runtimes are not comparable.
 
 ## First run
 
