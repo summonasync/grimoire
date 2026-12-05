@@ -79,7 +79,7 @@ public sealed class InitCommandTests : IDisposable
     {
         _db.CollectionExists = true;
         var marker = new PointStruct { Id = EmbeddingFingerprint.MarkerPointId, Vectors = new float[768] };
-        foreach (var pair in EmbeddingFingerprint.From("other-model", 768).ToPayload())
+        foreach (var pair in EmbeddingFingerprint.From("ollama", "other-model", 768).ToPayload())
         {
             marker.Payload.Add(pair.Key, pair.Value);
         }
@@ -266,6 +266,38 @@ public sealed class InitCommandTests : IDisposable
 
         code.ShouldBe(ExitCodes.Dependency);
         host.Output.ToString().ShouldNotContain("ollama pull");
+    }
+
+    [Fact]
+    public async Task Init_OpenAiUnreachable_PrintsServerRemedyWithoutOllamaHints()
+    {
+        using var host = NewHost(new Dictionary<string, string> { ["GRIMOIRE_EMBEDDING__PROVIDER"] = "openai" });
+        host.Embeddings.EmbedFailure = new UpstreamUnavailableException("openai", new HttpRequestException("connection refused"));
+
+        var code = await host.RunAsync("init");
+
+        code.ShouldBe(ExitCodes.UpstreamUnavailable);
+        var output = host.Output.ToString();
+        output.ShouldContain("OpenAI-compatible endpoint is not reachable");
+        output.ShouldContain("llama-server");
+        output.ShouldNotContain("ollama serve");
+        output.ShouldNotContain("ollama pull");
+    }
+
+    [Fact]
+    public async Task Init_OpenAiMissingModel_PrintsServeRemedy()
+    {
+        using var host = NewHost(new Dictionary<string, string> { ["GRIMOIRE_EMBEDDING__PROVIDER"] = "openai" });
+        host.Embeddings.EmbedFailure = new EmbeddingResponseException(
+            "OpenAI-compatible endpoint returned HTTP 404 for model 'qwen3-embedding'.");
+
+        var code = await host.RunAsync("init");
+
+        code.ShouldBe(ExitCodes.Dependency);
+        var output = host.Output.ToString();
+        output.ShouldContain("not served at");
+        output.ShouldContain("served-model-name");
+        output.ShouldNotContain("ollama pull");
     }
 
     [Fact]

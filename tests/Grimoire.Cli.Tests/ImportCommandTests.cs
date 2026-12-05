@@ -100,7 +100,7 @@ public sealed class ImportCommandTests : IDisposable
             new ExportHeader
             {
                 FormatVersion = ExportFormat.Version,
-                Fingerprint = EmbeddingFingerprint.From("other-model", 3),
+                Fingerprint = EmbeddingFingerprint.From("ollama", "other-model", 3),
                 ExportedAt = FakeClock.DefaultStart,
             },
             new ExportEntry { Record = Record("stray fact"), Vector = [1f, 2f, 3f] });
@@ -121,7 +121,7 @@ public sealed class ImportCommandTests : IDisposable
             new ExportHeader
             {
                 FormatVersion = ExportFormat.Version + 1,
-                Fingerprint = EmbeddingFingerprint.From(new EmbeddingOptions().Model, new EmbeddingOptions().Dimensions),
+                Fingerprint = EmbeddingFingerprint.From("ollama", new EmbeddingOptions().Model, new EmbeddingOptions().Dimensions),
                 ExportedAt = FakeClock.DefaultStart,
             },
             new ExportEntry { Record = Record("stray fact"), Vector = [1f, 0] });
@@ -131,6 +131,48 @@ public sealed class ImportCommandTests : IDisposable
         code.ShouldBe(ExitCodes.Runtime, _host.Output.ToString());
         _host.Output.ToString().ShouldContain($"Unsupported export format version {ExportFormat.Version + 1}");
         _host.Store.Records.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAsync_ProviderMismatch_RefusesWithReindexHint()
+    {
+        var path = WriteExport(
+            new ExportHeader
+            {
+                FormatVersion = ExportFormat.Version,
+                Fingerprint = EmbeddingFingerprint.From("openai", new EmbeddingOptions().Model, new EmbeddingOptions().Dimensions),
+                ExportedAt = FakeClock.DefaultStart,
+            },
+            new ExportEntry { Record = Record("stray fact"), Vector = [1f, 2f, 3f] });
+
+        var code = await _host.RunAsync("import", path);
+
+        code.ShouldBe(ExitCodes.ReindexRequired, _host.Output.ToString());
+        _host.Output.ToString().ShouldContain("openai/");
+        _host.Store.Records.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAsync_LegacyExportWithoutProviderHeader_ImportsAgainstOllamaStore()
+    {
+        var path = TempPath("legacy.jsonl");
+        Directory.CreateDirectory(_host.Env.WorkingDirectory);
+        using (var stream = ExportFile.Create(path, gzip: false))
+        using (var writer = new StreamWriter(stream))
+        {
+            writer.WriteLine(
+                $$"""
+                {"formatVersion":{{ExportFormat.Version}},"fingerprint":{"model":"{{new EmbeddingOptions().Model}}","dimensions":{{new EmbeddingOptions().Dimensions}}},"exportedAt":"2026-01-01T00:00:00Z"}
+                """);
+            writer.WriteLine(
+                JsonSerializer.Serialize(new ExportEntry { Record = Record("legacy fact"), Vector = [1f, 2f, 3f] }, ExportFormat.Json));
+        }
+
+        var code = await _host.RunAsync("import", path);
+
+        code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
+        _host.Output.ToString().ShouldContain("Import complete: 1/1 records");
+        _host.Store.Records.ShouldNotBeEmpty();
     }
 
     private MemoryRecord Seed(MemoryRecord record, params float[] vector)

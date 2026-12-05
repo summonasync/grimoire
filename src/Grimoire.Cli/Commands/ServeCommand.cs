@@ -18,7 +18,7 @@ internal sealed class ServeCommand(CliEnvironment environment)
         CancellationToken cancellationToken)
     {
         await services.GetRequiredService<QdrantCollectionBootstrapper>().EnsureAsync(
-            EmbeddingFingerprint.From(config.Embedding.Model, config.Embedding.Dimensions),
+            EmbeddingFingerprint.From(config.Embedding.Provider, config.Embedding.Model, config.Embedding.Dimensions),
             cancellationToken);
 
         var options = BuildHostOptions(

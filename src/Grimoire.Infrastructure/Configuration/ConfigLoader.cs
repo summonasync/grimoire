@@ -41,7 +41,20 @@ public sealed class ConfigLoader(string? path = null, IReadOnlyDictionary<string
         var options = Deserialize(root);
         EnsureProjectRegistryValid(options.Projects);
         EnsureQdrantCollectionsValid(options.Qdrant);
+        EnsureEmbeddingProviderValid(options.Embedding);
         return options;
+    }
+
+    private static void EnsureEmbeddingProviderValid(EmbeddingOptions embedding)
+    {
+        if (embedding.Provider.Equals("ollama", StringComparison.OrdinalIgnoreCase)
+            || embedding.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        throw new ConfigException(
+            $"Embedding provider '{embedding.Provider}' is not supported — use 'ollama' or 'openai'.");
     }
 
     private static void EnsureProjectRegistryValid(IReadOnlyList<ProjectAliasRecord> projects)

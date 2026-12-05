@@ -27,10 +27,10 @@ so this one key is edited in the file directly.
 ### `embedding`
 | Key | Default | Meaning |
 |---|---|---|
-| `provider` | `ollama` | embeddings adapter |
-| `model` | `qwen3-embedding` | model pulled via `ollama pull` (init checks it, see troubleshooting) |
-| `endpoint` | `http://localhost:11434` | Ollama URL |
-| `dimensions` | `1024` | vector width; changing it requires `grimoire reindex` |
+| `provider` | `ollama` | embeddings adapter: `ollama` (Ollama `/api/embeddings`) or `openai` (any OpenAI-compatible `/v1/embeddings` server — llama.cpp `llama-server`, vLLM, LM Studio) |
+| `model` | `qwen3-embedding` | model name — pulled via `ollama pull` for the ollama provider, served by the endpoint for the openai provider (init checks it, see troubleshooting) |
+| `endpoint` | `http://localhost:11434` | provider URL — Ollama, or the OpenAI-compatible server (llama.cpp defaults to `http://localhost:8082`) |
+| `dimensions` | `1024` | vector width; changing `dimensions` **or** `provider` requires `grimoire reindex` |
 
 ### `memory`
 | Key | Default | Meaning |

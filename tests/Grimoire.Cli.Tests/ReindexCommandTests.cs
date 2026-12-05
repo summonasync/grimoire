@@ -144,7 +144,7 @@ public sealed class ReindexCommandTests : IDisposable
 
     private async Task SeedMarkerAsync(bool reindexInProgress)
     {
-        var payload = new Dictionary<string, Value>(EmbeddingFingerprint.From(TargetModel, 2).ToPayload());
+        var payload = new Dictionary<string, Value>(EmbeddingFingerprint.From("ollama", TargetModel, 2).ToPayload());
 
         if (reindexInProgress)
         {

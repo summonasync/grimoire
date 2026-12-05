@@ -73,9 +73,9 @@ public sealed class QdrantCollectionBootstrapper(IQdrantVectorDb db, string coll
         if (!stored.Value.Equals(expected))
         {
             throw new ReindexRequiredException(
-                $"Embedding model changed from '{stored.Value.Model}' ({stored.Value.Dimensions} dimensions) " +
-                $"to '{expected.Model}' ({expected.Dimensions} dimensions) — run `grimoire reindex`. " +
-                "Operations stay refused until the store is rebuilt for the configured model.");
+                $"Embedding model changed from '{stored.Value.Label}' ({stored.Value.Dimensions} dimensions) " +
+                $"to '{expected.Label}' ({expected.Dimensions} dimensions) — run `grimoire reindex`. " +
+                "Operations stay refused until the store is rebuilt for the configured embedding.");
         }
     }
 

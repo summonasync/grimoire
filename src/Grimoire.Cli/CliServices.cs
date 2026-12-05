@@ -50,9 +50,10 @@ internal static class CliServices
         services.AddSingleton<TomeManifestService>();
         services.AddSingleton<TomePurgeService>();
         services.AddSingleton<HttpClient>(_ => new HttpClient());
-        services.AddSingleton<IEmbeddingProvider>(sp => new OllamaEmbeddingProvider(
-            sp.GetRequiredService<HttpClient>(),
-            options.Embedding));
+        services.AddSingleton<IEmbeddingProvider>(sp =>
+            options.Embedding.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase)
+                ? new OpenAiEmbeddingProvider(sp.GetRequiredService<HttpClient>(), options.Embedding)
+                : new OllamaEmbeddingProvider(sp.GetRequiredService<HttpClient>(), options.Embedding));
         services.AddSingleton<IClock>(SystemClock.Instance);
         services.AddSingleton(EngineOptionsMapper.ToEngineOptions(options.Memory, options.DefaultTome));
         services.AddSingleton(new GcOptions { SweepInterval = TimeSpan.FromMinutes(options.Serve.GcIntervalMinutes) });

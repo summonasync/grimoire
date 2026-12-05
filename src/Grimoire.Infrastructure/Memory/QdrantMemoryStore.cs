@@ -44,7 +44,7 @@ public sealed class QdrantMemoryStore : IMemoryStore
     {
         _db = db;
         _collection = collection;
-        _fingerprint = EmbeddingFingerprint.From(embedding.Model, embedding.Dimensions);
+        _fingerprint = EmbeddingFingerprint.From(embedding.Provider, embedding.Model, embedding.Dimensions);
         _bootstrapper = new QdrantCollectionBootstrapper(db, collection);
     }
 
@@ -326,6 +326,7 @@ public sealed class QdrantMemoryStore : IMemoryStore
         }
 
         point.Payload[MemoryPayloadFields.VectorModel] = _fingerprint.Model;
+        point.Payload[MemoryPayloadFields.VectorProvider] = _fingerprint.Provider;
         return point;
     }
 

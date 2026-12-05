@@ -24,7 +24,7 @@ internal sealed class ExportCommand(CliEnvironment environment)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
         var store = services.GetRequiredService<IMemoryStore>();
-        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Model, config.Embedding.Dimensions);
+        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Provider, config.Embedding.Model, config.Embedding.Dimensions);
         var exported = 0;
 
         await using (var output = new StreamWriter(ExportFile.Create(path, gzip)))

@@ -10,6 +10,14 @@ this changelog; their content lives in git history.
 
 ## [Unreleased]
 
+### Added
+
+- OpenAI-compatible embedding provider (075, GitHub issue #6): `embedding.provider`
+  accepts `openai` next to the default `ollama`, speaking `POST /v1/embeddings` —
+  llama.cpp `llama-server`, vLLM and LM Studio serve embeddings without an Ollama
+  container. The provider joined the embedding fingerprint gates additively
+  (legacy stores keep working; switching providers requires `grimoire reindex`).
+
 ## [0.10.1] — 2026-11-30
 
 ### Added

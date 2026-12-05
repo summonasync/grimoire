@@ -18,14 +18,30 @@ The model named in your config (`embedding.model`, default
 Run the printed command. This is deliberate: init refuses to bootstrap a
 store whose first write would die silently later.
 
-## `grimoire init` exits 6: Ollama unreachable
+With `embedding.provider` set to `openai` the same exit code means the
+endpoint does not serve the configured model:
 
-Symptom: `Ollama is not reachable at <endpoint>: <reason>`.
+```
+Embedding model 'qwen3-embedding' is not served at http://localhost:8082.
+Point embedding.model at the model the server actually serves (e.g. vLLM --served-model-name) and rerun `grimoire init`.
+```
 
-Ollama is down or the endpoint is wrong. Start it (`ollama serve`, or the
-compose stack) or point `embedding.endpoint` at the right instance
-(default `http://localhost:11434`). Note the difference from the case above:
-unreachable gets no `ollama pull` remedy — the server itself is not answering.
+The model name in the config must match what the server actually serves
+(llama.cpp ignores routing only when a single model is loaded; vLLM and
+LM Studio compare the name strictly).
+
+## `grimoire init` exits 6: embedding provider unreachable
+
+Symptom: `Ollama is not reachable at <endpoint>: <reason>` (or, with
+`provider = "openai"`, `OpenAI-compatible endpoint is not reachable at
+<endpoint>: <reason>`).
+
+The embedding server is down or the endpoint is wrong. Start Ollama
+(`ollama serve`, or the compose stack) or your OpenAI-compatible server
+(e.g. `llama-server --embedding`), or point `embedding.endpoint` at the
+right instance (default `http://localhost:11434`). Note the difference
+from the case above: unreachable gets no pull remedy — the server itself
+is not answering.
 
 ## serve does not start at all
 

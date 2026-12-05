@@ -19,14 +19,15 @@ internal sealed class ImportCommand(CliEnvironment environment)
     {
         var path = Path.GetFullPath(invocation.Positional[0], environment.WorkingDirectory);
         var store = services.GetRequiredService<IMemoryStore>();
-        var current = EmbeddingFingerprint.From(config.Embedding.Model, config.Embedding.Dimensions);
+        var current = EmbeddingFingerprint.From(config.Embedding.Provider, config.Embedding.Model, config.Embedding.Dimensions);
         var total = await CountEntriesAsync(path, cancellationToken);
         var imported = 0;
 
         await using (var input = ExportFile.OpenRead(path))
         {
             var reader = new StoreImportReader(new StreamReader(input));
-            RefuseModelMismatch(await reader.ReadHeaderAsync(cancellationToken), current, path);
+            var header = await reader.ReadHeaderAsync(cancellationToken);
+            RefuseModelMismatch(header with { Fingerprint = WithLegacyProvider(header.Fingerprint) }, current, path);
 
             var batch = new List<MemoryPoint>(BatchSize);
 
@@ -67,14 +68,20 @@ internal sealed class ImportCommand(CliEnvironment environment)
         batch.Clear();
     }
 
+    // Exports written before the provider joined the fingerprint are all Ollama.
+    private static EmbeddingFingerprint WithLegacyProvider(EmbeddingFingerprint fingerprint) =>
+        string.IsNullOrWhiteSpace(fingerprint.Provider)
+            ? fingerprint with { Provider = EmbeddingFingerprint.LegacyProvider }
+            : fingerprint;
+
     private static void RefuseModelMismatch(ExportHeader header, EmbeddingFingerprint current, string path)
     {
         if (!header.Fingerprint.Equals(current))
         {
             throw new ReindexRequiredException(
-                $"Export '{path}' was written for the '{header.Fingerprint.Model}' model ({header.Fingerprint.Dimensions} dimensions), " +
-                $"but the store is configured for '{current.Model}' ({current.Dimensions} dimensions) — run `grimoire reindex` first, " +
-                "then import an export that matches the configured model.");
+                $"Export '{path}' was written for the '{header.Fingerprint.Label}' model ({header.Fingerprint.Dimensions} dimensions), " +
+                $"but the store is configured for '{current.Label}' ({current.Dimensions} dimensions) — run `grimoire reindex` first, " +
+                "then import an export that matches the configured embedding.");
         }
     }
 }

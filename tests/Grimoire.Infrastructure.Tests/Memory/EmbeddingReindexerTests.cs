@@ -2,6 +2,7 @@ using Grimoire.Core;
 using Grimoire.Infrastructure.Configuration;
 using Grimoire.Infrastructure.Memory;
 using Grimoire.Infrastructure.Tests.Fakes;
+using Qdrant.Client.Grpc;
 using Shouldly;
 using Xunit;
 
@@ -9,11 +10,11 @@ namespace Grimoire.Infrastructure.Tests.Memory;
 
 public sealed class EmbeddingReindexerTests
 {
-    private static readonly EmbeddingFingerprint OldModel = EmbeddingFingerprint.From("nomic-embed-text", 4);
+    private static readonly EmbeddingFingerprint OldModel = EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4);
 
-    private static readonly EmbeddingFingerprint NewModel = EmbeddingFingerprint.From("bge-small", 4);
+    private static readonly EmbeddingFingerprint NewModel = EmbeddingFingerprint.From("ollama", "bge-small", 4);
 
-    private static readonly EmbeddingFingerprint WiderModel = EmbeddingFingerprint.From("bge-base", 8);
+    private static readonly EmbeddingFingerprint WiderModel = EmbeddingFingerprint.From("ollama", "bge-base", 8);
 
     [Fact]
     public async Task Run_ReembedsActiveRecordsInBatches_StampsVectorModelAndKeepsPayload()
@@ -202,6 +203,41 @@ public sealed class EmbeddingReindexerTests
         outcome.ShouldBe(new ReindexOutcome(2, 2, 0));
         harness.Db.DroppedCount.ShouldBe(0);
         harness.Db.CreateCollectionCount.ShouldBe(collectionsBefore);
+    }
+
+    [Fact]
+    public async Task Run_ProviderChangedWithSameModel_ReembedsEveryPointAndStampsProvider()
+    {
+        var harness = await Harness.SeededAsync("alpha", "beta");
+        var switched = EmbeddingFingerprint.From("openai", OldModel.Model, OldModel.Dimensions);
+
+        var outcome = await harness.RunAsync(switched, batchSize: 64, progress: null);
+
+        outcome.ShouldBe(new ReindexOutcome(2, 2, 0));
+        harness.Provider.Requests.ShouldBe(["alpha", "beta"]);
+        foreach (var id in harness.RecordIds)
+        {
+            harness.Db.PayloadOf(id)[MemoryPayloadFields.VectorProvider].StringValue.ShouldBe("openai");
+            harness.Db.PayloadOf(id)[MemoryPayloadFields.VectorModel].StringValue.ShouldBe(OldModel.Model);
+        }
+    }
+
+    [Fact]
+    public async Task Run_LegacyPointsWithoutProvider_AreSkippedOnOllamaTarget()
+    {
+        var harness = await Harness.SeededAsync("alpha");
+        var record = TestMemories.Create("legacy", id: Guid.Parse("00000000-0000-0000-0000-000000000042"));
+        var payload = new Dictionary<string, Value>(MemoryPayloadMapper.ToPayload(record))
+        {
+            [MemoryPayloadFields.VectorModel] = NewModel.Model,
+        };
+        harness.Db.Seed(record.Id, [0f, 0, 0, 1], payload);
+        harness.Provider.Requests.Clear();
+
+        var outcome = await harness.RunAsync(NewModel, batchSize: 64, progress: null);
+
+        outcome.ShouldBe(new ReindexOutcome(2, 1, 1));
+        harness.Provider.Requests.ShouldBe(["alpha"]);
     }
 
     private sealed class Harness(FakeQdrantVectorDb db, FakeEmbeddingProvider provider)

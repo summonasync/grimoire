@@ -43,4 +43,6 @@ public static class MemoryPayloadFields
     public const string IdempotencyKey = "idempotencyKey";
 
     public const string VectorModel = "vectorModel";
+
+    public const string VectorProvider = "vectorProvider";
 }
