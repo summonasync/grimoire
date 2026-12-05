@@ -555,6 +555,43 @@ public sealed class ConfigLoaderTests : IDisposable
             "Qdrant collections are invalid: qdrant.sessionCollection 'grimoire' is the same collection as qdrant.collection.");
     }
 
+    [Fact]
+    public void Load_WithOpenAiProvider_ParsesConfiguredEndpointAndModel()
+    {
+        var path = WriteConfig(
+            """{ "embedding": { "provider": "openai", "endpoint": "http://localhost:8082", "model": "qwen3-embedding", "dimensions": 1024 } }""");
+
+        var options = new ConfigLoader(path, EmptyEnvironment).Load();
+
+        options.Embedding.Provider.ShouldBe("openai");
+        options.Embedding.Endpoint.ShouldBe("http://localhost:8082");
+        options.Embedding.Model.ShouldBe("qwen3-embedding");
+        options.Embedding.Dimensions.ShouldBe(1024);
+    }
+
+    [Fact]
+    public void Load_WithOpenAiProviderEnvironmentOverride_AppliesValue()
+    {
+        var loader = Loader(MissingPath(), [("GRIMOIRE_EMBEDDING__PROVIDER", "openai")]);
+
+        var options = loader.Load();
+
+        options.Embedding.Provider.ShouldBe("openai");
+    }
+
+    [Theory]
+    [InlineData("llamacpp")]
+    [InlineData("OpenCloud")]
+    public void Load_WithUnknownEmbeddingProvider_Throws(string provider)
+    {
+        var path = WriteConfig($$"""{ "embedding": { "provider": "{{provider}}" } }""");
+
+        var exception = Should.Throw<ConfigException>(() => new ConfigLoader(path, EmptyEnvironment).Load());
+
+        exception.Message.ShouldContain(provider);
+        exception.Message.ShouldContain("'ollama' or 'openai'");
+    }
+
     private static ConfigLoader Loader(
         string path,
         IEnumerable<(string Name, string Value)> overrides) =>

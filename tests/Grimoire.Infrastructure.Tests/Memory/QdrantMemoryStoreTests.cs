@@ -177,6 +177,37 @@ public sealed class QdrantMemoryStoreTests
         await store.UpsertAsync(record, vector, CancellationToken.None);
 
         db.PayloadOf(record.Id)[MemoryPayloadFields.VectorModel].StringValue.ShouldBe("nomic-embed-text");
+        db.PayloadOf(record.Id)[MemoryPayloadFields.VectorProvider].StringValue.ShouldBe("ollama");
+    }
+
+    [Fact]
+    public async Task Store_WhenEmbeddingProviderDiffers_ThrowsReindexRequiredOnFirstUse()
+    {
+        var db = new FakeQdrantVectorDb();
+        var bootstrapper = new QdrantCollectionBootstrapper(db, "grimoire");
+        await bootstrapper.EnsureAsync(EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4), CancellationToken.None);
+        var store = new QdrantMemoryStore(
+            db, "grimoire", new EmbeddingOptions { Provider = "openai", Model = "nomic-embed-text", Dimensions = 4 });
+
+        var exception = await Should.ThrowAsync<ReindexRequiredException>(
+            () => store.ListAsync(new MemoryFilter(), CancellationToken.None));
+
+        exception.Message.ShouldContain("openai/nomic-embed-text");
+    }
+
+    [Fact]
+    public async Task Store_WithLegacyMarkerWithoutProvider_AcceptsOllamaConfig()
+    {
+        var db = new FakeQdrantVectorDb { CollectionExists = true };
+        db.Seed(EmbeddingFingerprint.MarkerPointId, new float[4], new Dictionary<string, Value>
+        {
+            [EmbeddingFingerprint.ModelField] = "nomic-embed-text",
+            [EmbeddingFingerprint.DimensionsField] = 4,
+        });
+        var store = new QdrantMemoryStore(
+            db, "grimoire", new EmbeddingOptions { Provider = "ollama", Model = "nomic-embed-text", Dimensions = 4 });
+
+        (await store.ListAsync(new MemoryFilter(), CancellationToken.None)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -593,7 +624,7 @@ public sealed class QdrantMemoryStoreTests
         db.Seed(
             EmbeddingFingerprint.MarkerPointId,
             new float[4],
-            EmbeddingFingerprint.From("other-model", 4).ToPayload());
+            EmbeddingFingerprint.From("ollama", "other-model", 4).ToPayload());
         var store = NewStore(db);
 
         var exception = await Should.ThrowAsync<ReindexRequiredException>(
@@ -610,7 +641,7 @@ public sealed class QdrantMemoryStoreTests
         db.Seed(
             EmbeddingFingerprint.MarkerPointId,
             new float[8],
-            EmbeddingFingerprint.From("nomic-embed-text", 8).ToPayload());
+            EmbeddingFingerprint.From("ollama", "nomic-embed-text", 8).ToPayload());
         var store = NewStore(db);
 
         await Should.ThrowAsync<ReindexRequiredException>(
@@ -624,13 +655,13 @@ public sealed class QdrantMemoryStoreTests
         db.Seed(
             EmbeddingFingerprint.MarkerPointId,
             new float[4],
-            WithReindexState(EmbeddingFingerprint.From("nomic-embed-text", 4)));
+            WithReindexState(EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4)));
         var store = NewStore(db);
 
         await Should.ThrowAsync<ReindexRequiredException>(
             () => store.ListAsync(new MemoryFilter(), CancellationToken.None));
 
-        db.Seed(EmbeddingFingerprint.MarkerPointId, new float[4], EmbeddingFingerprint.From("nomic-embed-text", 4).ToPayload());
+        db.Seed(EmbeddingFingerprint.MarkerPointId, new float[4], EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4).ToPayload());
 
         await store.ListAsync(new MemoryFilter(), CancellationToken.None);
     }
@@ -692,7 +723,7 @@ public sealed class QdrantMemoryStoreTests
         db.Seed(
             EmbeddingFingerprint.MarkerPointId,
             new float[4],
-            EmbeddingFingerprint.From("nomic-embed-text", 4).ToPayload());
+            EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4).ToPayload());
 
         var result = await store.DeleteByTomeAsync(TomeKey.DefaultTome, CancellationToken.None);
 

@@ -26,7 +26,7 @@ public sealed class ExportCommandTests : IDisposable
         code.ShouldBe(ExitCodes.Ok, _host.Output.ToString());
         var header = HeaderOf(path);
         header.FormatVersion.ShouldBe(ExportFormat.Version);
-        header.Fingerprint.ShouldBe(EmbeddingFingerprint.From(TargetModel, 1024));
+        header.Fingerprint.ShouldBe(EmbeddingFingerprint.From("ollama", TargetModel, 1024));
         header.ExportedAt.ShouldBe(FakeClock.DefaultStart);
     }
 

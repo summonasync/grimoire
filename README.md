@@ -55,8 +55,9 @@ about you, written where the next session can find it.
 
 Read these before adopting; they weigh the same as the feature list.
 
-- Semantic recall needs Qdrant + an embedding provider — Docker and Ollama
-  before the memory gets smart.
+- Semantic recall needs Qdrant + an embedding server (Ollama, or any
+  OpenAI-compatible endpoint) — Docker and one model download before the
+  memory gets smart.
 - Loopback-only HTTP by design: no remote console, no phone, no team view.
 - Young: 0.x. Contracts are described as frozen; a 0.x is a 0.x.
 - Value depends on discipline — an unwritten memory store is an empty room.

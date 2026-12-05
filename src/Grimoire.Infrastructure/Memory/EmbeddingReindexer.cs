@@ -8,8 +8,9 @@ namespace Grimoire.Infrastructure.Memory;
 /// with the reindex-in-progress marker BEFORE the sweep, so every face refuses operations
 /// until completion; a crash mid-sweep therefore leaves the store in the refuses-ops state
 /// and the next reindex run resumes it. Records carrying the vectorModel payload marker
-/// of the target model are skipped on re-runs; every store upsert stamps that marker, so
-/// records written between reindexes are skipped too. Tombstoned and superseded records
+/// of the target model and the vectorProvider of the target provider are skipped on
+/// re-runs; every store upsert stamps both markers, so records written between reindexes
+/// are skipped too. Tombstoned and superseded records
 /// are never re-embedded; the sweep covers all tomes because it is an ops command.
 /// A collection whose vector dimensions differ from the target cannot carry re-embedded
 /// vectors, so reindex rebuilds it in place: drop, recreate under the target dimensions
@@ -92,10 +93,18 @@ public sealed class EmbeddingReindexer(
     private static Filter ActiveRecords() =>
         MemoryFilterTranslator.Translate(new MemoryFilter { Status = MemoryStatus.Active });
 
+    // Points written before the provider field existed carry Ollama vectors, so an absent
+    // vectorProvider only matches an Ollama target; a malformed one never matches.
     private static bool CarriesTargetVector(IReadOnlyDictionary<string, Value> payload, EmbeddingFingerprint target) =>
         payload.TryGetValue(MemoryPayloadFields.VectorModel, out var model)
         && model.KindCase == Value.KindOneofCase.StringValue
-        && model.StringValue == target.Model;
+        && model.StringValue == target.Model
+        && MatchesProvider(payload, target);
+
+    private static bool MatchesProvider(IReadOnlyDictionary<string, Value> payload, EmbeddingFingerprint target) =>
+        payload.TryGetValue(MemoryPayloadFields.VectorProvider, out var provider)
+            ? provider.KindCase == Value.KindOneofCase.StringValue && provider.StringValue == target.Provider
+            : target.Provider == EmbeddingFingerprint.LegacyProvider;
 
     private async Task<ReadOnlyMemory<float>> EmbedAsync(RetrievedPoint point, CancellationToken cancellationToken)
     {
@@ -119,6 +128,7 @@ public sealed class EmbeddingReindexer(
         }
 
         point.Payload[MemoryPayloadFields.VectorModel] = target.Model;
+        point.Payload[MemoryPayloadFields.VectorProvider] = target.Provider;
         return point;
     }
 }

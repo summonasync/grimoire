@@ -176,7 +176,7 @@ public sealed class CliApplicationTests : IDisposable
     {
         var marker = new PointStruct { Id = EmbeddingFingerprint.MarkerPointId, Vectors = new float[dimensions] };
 
-        foreach (var pair in EmbeddingFingerprint.From(model, dimensions).ToPayload())
+        foreach (var pair in EmbeddingFingerprint.From("ollama", model, dimensions).ToPayload())
         {
             marker.Payload.Add(pair.Key, pair.Value);
         }

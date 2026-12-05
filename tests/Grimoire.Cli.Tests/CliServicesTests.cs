@@ -26,6 +26,20 @@ public sealed class CliServicesTests
     }
 
     [Fact]
+    public void Build_ResolvesTheOpenAiAdapterAgainstConfiguredProvider()
+    {
+        var options = new GrimoireOptions
+        {
+            DefaultTome = "platform",
+            Embedding = new EmbeddingOptions { Provider = "openai", Endpoint = "http://llama.test:8082" },
+        };
+
+        using var provider = CliServices.Build(options);
+
+        provider.GetRequiredService<IEmbeddingProvider>().ShouldBeOfType<OpenAiEmbeddingProvider>();
+    }
+
+    [Fact]
     public void Build_BindsEngineOptionsFromConfigNotDefaults()
     {
         using var provider = CliServices.Build(Options());

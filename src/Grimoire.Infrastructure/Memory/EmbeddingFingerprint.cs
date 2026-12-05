@@ -2,9 +2,11 @@ using Qdrant.Client.Grpc;
 
 namespace Grimoire.Infrastructure.Memory;
 
-public readonly record struct EmbeddingFingerprint(string Model, int Dimensions)
+public readonly record struct EmbeddingFingerprint(string Provider, string Model, int Dimensions)
 {
     public static readonly Guid MarkerPointId = Guid.Parse("7a1c9f3e-5b2d-4c8e-9f60-3d8a1b5c7e92");
+
+    public const string ProviderField = "__grimoire_embedding_provider";
 
     public const string ModelField = "__grimoire_embedding_model";
 
@@ -14,16 +16,24 @@ public readonly record struct EmbeddingFingerprint(string Model, int Dimensions)
 
     public const string ReindexStateInProgress = "in_progress";
 
-    public static EmbeddingFingerprint From(string model, int dimensions)
+    // Stores, markers and exports written before the provider field existed all came from Ollama.
+    public const string LegacyProvider = "ollama";
+
+    public static EmbeddingFingerprint From(string provider, string model, int dimensions)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
         ArgumentException.ThrowIfNullOrWhiteSpace(model);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(dimensions);
 
-        return new EmbeddingFingerprint(model, dimensions);
+        return new EmbeddingFingerprint(provider.Trim().ToLowerInvariant(), model, dimensions);
     }
+
+    public string Label =>
+        Provider == LegacyProvider ? Model : $"{Provider}/{Model}";
 
     public IReadOnlyDictionary<string, Value> ToPayload() => new Dictionary<string, Value>
     {
+        [ProviderField] = Provider,
         [ModelField] = Model,
         [DimensionsField] = Dimensions,
     };
@@ -46,6 +56,17 @@ public readonly record struct EmbeddingFingerprint(string Model, int Dimensions)
             throw new EmbeddingFingerprintException("The embedding fingerprint marker carries malformed values.");
         }
 
-        return new EmbeddingFingerprint(model.StringValue, (int)dimensions.IntegerValue);
+        var provider = LegacyProvider;
+        if (payload.TryGetValue(ProviderField, out var storedProvider))
+        {
+            if (storedProvider.KindCase != Value.KindOneofCase.StringValue)
+            {
+                throw new EmbeddingFingerprintException("The embedding fingerprint marker carries a malformed provider.");
+            }
+
+            provider = storedProvider.StringValue;
+        }
+
+        return new EmbeddingFingerprint(provider, model.StringValue, (int)dimensions.IntegerValue);
     }
 }

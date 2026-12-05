@@ -57,7 +57,7 @@ public sealed class QdrantCollectionBootstrapperTests
         await bootstrapper.EnsureAsync(Fingerprint(), CancellationToken.None);
 
         var exception = await Should.ThrowAsync<ReindexRequiredException>(
-            () => bootstrapper.EnsureAsync(EmbeddingFingerprint.From("bge-small", 4), CancellationToken.None));
+            () => bootstrapper.EnsureAsync(EmbeddingFingerprint.From("ollama", "bge-small", 4), CancellationToken.None));
 
         exception.Message.ShouldContain("nomic-embed-text");
         exception.Message.ShouldContain("bge-small");
@@ -72,7 +72,37 @@ public sealed class QdrantCollectionBootstrapperTests
         await bootstrapper.EnsureAsync(Fingerprint(), CancellationToken.None);
 
         await Should.ThrowAsync<ReindexRequiredException>(
-            () => bootstrapper.EnsureAsync(EmbeddingFingerprint.From("nomic-embed-text", 8), CancellationToken.None));
+            () => bootstrapper.EnsureAsync(EmbeddingFingerprint.From("ollama", "nomic-embed-text", 8), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Ensure_WithDifferentProvider_ThrowsReindexRequired()
+    {
+        var db = new FakeQdrantVectorDb();
+        var bootstrapper = new QdrantCollectionBootstrapper(db, "grimoire");
+        await bootstrapper.EnsureAsync(Fingerprint(), CancellationToken.None);
+
+        var exception = await Should.ThrowAsync<ReindexRequiredException>(
+            () => bootstrapper.EnsureAsync(EmbeddingFingerprint.From("openai", "nomic-embed-text", 4), CancellationToken.None));
+
+        exception.Message.ShouldContain("openai/nomic-embed-text");
+        exception.Message.ShouldContain("run `grimoire reindex`");
+    }
+
+    [Fact]
+    public async Task Ensure_WithLegacyMarkerWithoutProvider_MatchesOllamaFingerprint()
+    {
+        var db = new FakeQdrantVectorDb { CollectionExists = true };
+        db.Seed(EmbeddingFingerprint.MarkerPointId, new float[4], new Dictionary<string, Value>
+        {
+            [EmbeddingFingerprint.ModelField] = "nomic-embed-text",
+            [EmbeddingFingerprint.DimensionsField] = 4,
+        });
+        var bootstrapper = new QdrantCollectionBootstrapper(db, "grimoire");
+
+        await bootstrapper.EnsureAsync(Fingerprint(), CancellationToken.None);
+
+        db.UpsertCount.ShouldBe(0);
     }
 
     [Fact]
@@ -81,7 +111,7 @@ public sealed class QdrantCollectionBootstrapperTests
         var db = new FakeQdrantVectorDb();
         var bootstrapper = new QdrantCollectionBootstrapper(db, "grimoire");
         await bootstrapper.EnsureAsync(Fingerprint(), CancellationToken.None);
-        var target = EmbeddingFingerprint.From("bge-small", 4);
+        var target = EmbeddingFingerprint.From("ollama", "bge-small", 4);
 
         await bootstrapper.BeginReindexAsync(target, CancellationToken.None);
 
@@ -163,5 +193,5 @@ public sealed class QdrantCollectionBootstrapperTests
         db.PointIds.ShouldContain(EmbeddingFingerprint.MarkerPointId);
     }
 
-    private static EmbeddingFingerprint Fingerprint() => EmbeddingFingerprint.From("nomic-embed-text", 4);
+    private static EmbeddingFingerprint Fingerprint() => EmbeddingFingerprint.From("ollama", "nomic-embed-text", 4);
 }

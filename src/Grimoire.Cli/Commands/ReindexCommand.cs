@@ -14,7 +14,7 @@ internal sealed class ReindexCommand(CliEnvironment environment)
         IServiceProvider services,
         CancellationToken cancellationToken)
     {
-        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Model, config.Embedding.Dimensions);
+        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Provider, config.Embedding.Model, config.Embedding.Dimensions);
         var reindexer = services.GetRequiredService<EmbeddingReindexer>();
         var clock = Stopwatch.StartNew();
         ReindexProgress last = default;

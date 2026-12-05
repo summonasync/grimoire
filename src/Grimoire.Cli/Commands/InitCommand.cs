@@ -23,11 +23,13 @@ internal sealed class InitCommand(CliEnvironment environment)
             ? $"Wrote default config to {environment.ConfigPath}"
             : $"Config already present at {environment.ConfigPath}, left untouched");
 
-        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Model, config.Embedding.Dimensions);
+        var fingerprint = EmbeddingFingerprint.From(config.Embedding.Provider, config.Embedding.Model, config.Embedding.Dimensions);
         await services.GetRequiredService<QdrantCollectionBootstrapper>().EnsureAsync(fingerprint, cancellationToken);
         environment.Output.WriteLine(
             $"Collection '{config.Qdrant.Collection}' is ready (embedding '{config.Embedding.Model}', {config.Embedding.Dimensions} dimensions)");
 
+        var openai = config.Embedding.Provider.Equals("openai", StringComparison.OrdinalIgnoreCase);
+        var upstream = openai ? "OpenAI-compatible endpoint" : "Ollama";
         var embeddings = services.GetRequiredService<IEmbeddingProvider>();
         try
         {
@@ -35,14 +37,22 @@ internal sealed class InitCommand(CliEnvironment environment)
         }
         catch (UpstreamUnavailableException ex)
         {
-            environment.Error.WriteLine($"Ollama is not reachable at {config.Embedding.Endpoint}: {ex.Message}");
-            environment.Error.WriteLine("Start Ollama (e.g. `ollama serve`) and rerun `grimoire init`.");
+            environment.Error.WriteLine($"{upstream} is not reachable at {config.Embedding.Endpoint}: {ex.Message}");
+            environment.Error.WriteLine(openai
+                ? "Start the embedding server (e.g. llama-server --embedding) and rerun `grimoire init`."
+                : "Start Ollama (e.g. `ollama serve`) and rerun `grimoire init`.");
             return ExitCodes.UpstreamUnavailable;
         }
-        catch (EmbeddingResponseException ex) when (ex.Message.StartsWith(MissingModelPrefix, StringComparison.Ordinal))
+        // The provider surfaces the HTTP status only inside the message; 404 is the missing-model signal.
+        catch (EmbeddingResponseException ex) when (ex.Message.StartsWith(
+                $"{upstream} returned HTTP 404 ", StringComparison.Ordinal))
         {
-            environment.Error.WriteLine($"Embedding model '{config.Embedding.Model}' is not present in Ollama.");
-            environment.Error.WriteLine($"Pull it first: ollama pull {config.Embedding.Model}");
+            environment.Error.WriteLine(openai
+                ? $"Embedding model '{config.Embedding.Model}' is not served at {config.Embedding.Endpoint}."
+                : $"Embedding model '{config.Embedding.Model}' is not present in Ollama.");
+            environment.Error.WriteLine(openai
+                ? "Point embedding.model at the model the server actually serves (e.g. vLLM --served-model-name) and rerun `grimoire init`."
+                : $"Pull it first: ollama pull {config.Embedding.Model}");
             return ExitCodes.Dependency;
         }
         catch (EmbeddingResponseException ex)
@@ -61,9 +71,6 @@ internal sealed class InitCommand(CliEnvironment environment)
     }
 
     internal const string ProbeText = "grimoire-init-probe";
-
-    // The provider surfaces the HTTP status only inside the message; 404 is the missing-model signal.
-    private const string MissingModelPrefix = "Ollama returned HTTP 404 ";
 
     private static (string Alias, string? Tome)? ParseClaim(CliInvocation invocation)
     {

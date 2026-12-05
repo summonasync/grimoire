@@ -104,6 +104,16 @@ Consequences:
 − Ollama becomes a required service (shipped in compose); fully self-contained offline mode
   waits for the ONNX adapter.
 
+Amendment (2026-12-05, feature 075 / GitHub issue #6): the port gained its second adapter —
+`OpenAiEmbeddingProvider` speaking the OpenAI-compatible `/v1/embeddings` wire format
+(llama.cpp `llama-server`, vLLM, LM Studio), selected by `embedding.provider` (`ollama`
+stays the default). The provider joined the embedding consistency gates: the collection
+marker payload and every point carry it (`__grimoire_embedding_provider` / `vectorProvider`,
+both additive; payloads without the field read as `ollama`, so existing stores upgrade
+without a reindex). Switching providers is refused until `grimoire reindex` — vectors from
+different runtimes are not comparable even under the same model name. The ONNX in-proc
+adapter remains a future iteration.
+
 ## ADR-005: Memory taxonomy and delete discipline — 2026-10-17
 
 Status: Accepted

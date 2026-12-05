@@ -54,7 +54,7 @@ Defaults: binary into `%LOCALAPPDATA%\grimoire`, export into
 bin dir is not on `PATH` the script says so — add it through your user
 environment variables.
 
-## Infrastructure: Qdrant and Ollama
+## Infrastructure: Qdrant and an embedding provider
 
 Grimoire talks to two local services and nothing else (see
 `docs/platform-support.md` for the loopback boundary). The ready-made compose
@@ -65,7 +65,8 @@ your own instances:
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-The embedding model is not fetched automatically. Pull the default once:
+The default embedding provider is Ollama, and the model is not fetched
+automatically. Pull the default once:
 
 ```bash
 ollama pull qwen3-embedding
@@ -73,11 +74,19 @@ ollama pull qwen3-embedding
 
 (`grimoire init` below will name this exact command if the model is missing.)
 
+Ollama is one option, not a requirement: any OpenAI-compatible embeddings
+endpoint works too — llama.cpp `llama-server --embedding`, vLLM, LM Studio.
+Set `embedding.provider` to `openai`, point `embedding.endpoint` at the server
+root (Grimoire appends `/v1/embeddings`) and name the served model in
+`embedding.model`; with that setup no Ollama container is needed. Switching
+providers later requires `grimoire reindex`, because vectors from different
+runtimes are not comparable.
+
 ## First run
 
 ```bash
 grimoire init     # writes ~/.grimoire/config.json, creates the Qdrant
-                  # collection, then probes Ollama for the configured model
+                  # collection, then probes the configured embedding provider
 grimoire serve    # web console on http://127.0.0.1:4770
 grimoire ui       # opens the console in your browser (see platform notes)
 ```
