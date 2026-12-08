@@ -8,7 +8,7 @@ internal sealed record BriefFactItem
 
     public required string Content { get; init; }
 
-    public bool Truncated { get; init; }
+    public required bool Truncated { get; init; }
 
     public required MemoryScope Scope { get; init; }
 
