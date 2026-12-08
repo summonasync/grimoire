@@ -27,10 +27,40 @@ internal static class BriefOmissionDigest
             (BriefSection.Policy, SortPolicy(policy)),
         };
 
+        // The purse spends shaped excerpt chars in wire order and head-truncation rides the same sort
+        // contract the chains above declare. A line that cannot fit counts as exhaustion, not a skip,
+        // so a later section never leapfrogs the one the budget died in; Count stays the true total
+        // and Dropped is a window, not the ledger.
         Dictionary<BriefSection, BriefSectionOmissions>? digest = null;
+        var purse = Math.Max(0, options.BriefDigestMaxTotalChars);
+        var perSection = Math.Max(0, options.BriefDigestMaxLinesPerSection);
         foreach (var (section, lines) in sections)
         {
-            if (lines.Count == 0)
+            if (lines.Count == 0 || purse <= 0)
+            {
+                continue;
+            }
+
+            List<BriefOmittedRecord>? carried = null;
+            for (var index = 0; index < lines.Count && index < perSection; index++)
+            {
+                var line = Shape(lines[index], options);
+                if (line.Excerpt.Length > purse)
+                {
+                    purse = 0;
+                    break;
+                }
+
+                carried ??= [];
+                carried.Add(line);
+                purse -= line.Excerpt.Length;
+                if (purse <= 0)
+                {
+                    break;
+                }
+            }
+
+            if (carried is null)
             {
                 continue;
             }
@@ -39,7 +69,7 @@ internal static class BriefOmissionDigest
             digest[section] = new BriefSectionOmissions
             {
                 Count = lines.Count,
-                Dropped = [.. lines.Select(line => Shape(line, options))],
+                Dropped = carried,
             };
         }
 

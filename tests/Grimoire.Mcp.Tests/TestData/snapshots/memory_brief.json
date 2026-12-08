@@ -1,6 +1,6 @@
 {
   "contract": {
-    "description": "Load the session-start payload in one call: persona, top-scored facts, recent journal, the tombstone digest, and the startup contract block in hint - read it here once instead of chaining persona_get, recall and list. Sections fill in priority order under a char budget, journal bodies are capped per entry and flagged truncated, and what no longer fits is named in omitted; state empty is cold start, not failure.",
+    "description": "Load the session-start payload in one call: persona, top-scored facts, recent journal, the tombstone digest, and the startup contract block in hint - read it here once instead of chaining persona_get, recall and list. Sections fill in priority order under a char budget, journal bodies are capped per entry and flagged truncated; the omission digest is capped too: BriefDigestMaxLinesPerSection (10) per section inside a BriefDigestMaxTotalChars (2500) purse, Count true, Dropped the capped top - and what no longer fits is named in omitted; state empty is cold start, not failure.",
     "destructive": false,
     "idempotent": true,
     "input": {
