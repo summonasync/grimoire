@@ -10,6 +10,8 @@ this changelog; their content lives in git history.
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-08
+
 ### Added
 
 - OpenAI-compatible embedding provider (075, GitHub issue #6): `embedding.provider`
@@ -17,6 +19,19 @@ this changelog; their content lives in git history.
   llama.cpp `llama-server`, vLLM and LM Studio serve embeddings without an Ollama
   container. The provider joined the embedding fingerprint gates additively
   (legacy stores keep working; switching providers requires `grimoire reindex`).
+- Brief omission digest budget caps (076): the session-start payload's omission
+  digest is bounded — `BriefDigestMaxLinesPerSection` (default 10) per section
+  inside a `BriefDigestMaxTotalChars` (default 2500) purse spent in the
+  facts → tombstones → journal → daily → policy wire order. `Count` fields keep
+  the true dropped totals and every dropped record stays reachable by id,
+  so a fat tome can no longer turn the digest into 89% of the payload
+  (measured 77 KB blowout, audit 2026-12-08).
+- Facts purse per-entry cap (077): standing facts are excerpt-capped at
+  `BriefFactsMaxEntryChars` (default 1200) with the journal family's floor
+  semantics (length > cap AND > floor → cut), and the purse charges capped
+  lengths — one 2 KB fact can no longer starve the scored tail at session
+  start. `BriefFact` carries a `Truncated` flag through the MCP wire,
+  symmetric with journal entries.
 
 ## [0.10.1] — 2026-11-30
 
