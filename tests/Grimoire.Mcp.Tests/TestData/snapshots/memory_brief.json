@@ -72,7 +72,8 @@
           "createdAt": "string",
           "memoryId": "string",
           "scope": "string",
-          "score": "number"
+          "score": "number",
+          "truncated": "boolean"
         }
       },
       "state": "string"

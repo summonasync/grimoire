@@ -212,6 +212,7 @@ internal sealed class BriefTool(BriefService brief, IMemoryStore store, MemoryAc
         {
             MemoryId = fact.Id,
             Content = fact.Content,
+            Truncated = fact.Truncated,
             Scope = fact.Scope,
             Score = fact.Score,
             CreatedAt = fact.CreatedAt,

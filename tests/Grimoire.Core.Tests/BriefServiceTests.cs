@@ -913,7 +913,7 @@ public sealed class BriefServiceTests
 
         _store.Records.Count(record => record.Tags.Contains("daily-notes")).ShouldBe(1);
         windowReads.ShouldBe(0);
-        PayloadMatchesSnapshot(brief, "2d86019df2275119a42f01e2e8b31c8bac877d34b1b5dd5137d8a4812873628d");
+        PayloadMatchesSnapshot(brief, "c68f8ac7e00a6f8ffc13194887eaba39211a39819b35013574545f693f764d09");
     }
 
     [Fact]
@@ -924,7 +924,7 @@ public sealed class BriefServiceTests
         var brief = await Service(new MemoryEngineOptions { DailyTimeZone = "Europe/Moscow" })
             .BriefAsync(Query(), CancellationToken.None);
 
-        PayloadMatchesSnapshot(brief, "2d86019df2275119a42f01e2e8b31c8bac877d34b1b5dd5137d8a4812873628d");
+        PayloadMatchesSnapshot(brief, "c68f8ac7e00a6f8ffc13194887eaba39211a39819b35013574545f693f764d09");
     }
 
     [Fact]
@@ -941,7 +941,7 @@ public sealed class BriefServiceTests
         // so this payload now legitimately carries omissionDigest{Journal: 2 SectionBudget lines}.
         // The method lost "PreFeatureSnapshot" from its name at the same time — the payload it pins is
         // no longer the pre-feature one. The three no-omission pin sites (2d86019d…) did NOT move.
-        PayloadMatchesSnapshot(brief, "b31d8c8b9550aaf8a7658bbc66f51bf0c19b6eeadff468a961c57f050179190a");
+        PayloadMatchesSnapshot(brief, "26e85eb10e86bc8e62f175b3d52048ae364cadb30b5c1bfaae9e27d89f786c09");
     }
 
     [Fact]
@@ -1076,7 +1076,7 @@ public sealed class BriefServiceTests
 
         captured.Count.ShouldBeGreaterThan(0);
         captured.ShouldAllBe(filter => filter.CreatedAfter == null && filter.CreatedBefore == null);
-        PayloadMatchesSnapshot(brief, "2d86019df2275119a42f01e2e8b31c8bac877d34b1b5dd5137d8a4812873628d");
+        PayloadMatchesSnapshot(brief, "c68f8ac7e00a6f8ffc13194887eaba39211a39819b35013574545f693f764d09");
     }
 
     [Fact]
@@ -1482,6 +1482,81 @@ public sealed class BriefServiceTests
     }
 
     [Fact]
+    public async Task Brief_FactsCap_FatFactIsCutToTheCapAndThePurseChargesTheCappedLength()
+    {
+        var fat = SeedIn(_store, new string('a', 2000), kind: MemoryKind.Fact, importance: 1, id: StableId(1));
+        var tailOne = SeedIn(_store, new string('b', 500), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddDays(-1), id: StableId(2));
+        var tailTwo = SeedIn(_store, new string('c', 500), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddDays(-2), id: StableId(3));
+
+        var options = new MemoryEngineOptions { BriefMaxTotalChars = 2500, BriefFactsMaxEntryChars = 1200 };
+        var brief = await Service(options).BriefAsync(Query(), CancellationToken.None);
+
+        brief.Facts.Select(fact => fact.Id).ShouldBe([fat.Id, tailOne.Id, tailTwo.Id],
+            customMessage: "the purse charges the capped 1200, so both tails fit beside the fat fact");
+        brief.Facts[0].Content.ShouldBe(new string('a', 1200));
+        brief.Facts[0].Truncated.ShouldBeTrue();
+        brief.Facts[1].Truncated.ShouldBeFalse();
+        brief.Facts[2].Truncated.ShouldBeFalse();
+        brief.OmissionDigest.ShouldBeNull();
+
+        // control: with the cap disabled the fat fact eats the purse whole and tailTwo falls out
+        var uncapped = await Service(options with { BriefFactsMaxEntryChars = 5000 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        uncapped.Facts.Select(fact => fact.Id).ShouldBe([fat.Id, tailOne.Id]);
+        uncapped.Facts[0].Content.Length.ShouldBe(2000);
+        uncapped.Facts[0].Truncated.ShouldBeFalse();
+        var section = uncapped.OmissionDigest![BriefSection.Facts];
+        section.Count.ShouldBe(1);
+        section.Dropped.Single().MemoryId.ShouldBe(tailTwo.Id);
+    }
+
+    [Fact]
+    public async Task Brief_FactsCap_NeverTruncatesAShortFactEvenUnderATightCap()
+    {
+        SeedIn(_store, new string('n', 40), kind: MemoryKind.Fact, importance: 1, id: StableId(1));
+        SeedIn(_store, new string('s', 250), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddHours(-1), id: StableId(2));
+        SeedIn(_store, new string('t', 300), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddHours(-2), id: StableId(3));
+        SeedIn(_store, new string('m', 400), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddHours(-3), id: StableId(4));
+
+        var brief = await Service(new MemoryEngineOptions { BriefFactsMaxEntryChars = 50 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.Facts[0].Content.ShouldBe(new string('n', 40));
+        brief.Facts[0].Truncated.ShouldBeFalse();
+        brief.Facts[1].Content.ShouldBe(new string('s', 250));
+        brief.Facts[1].Truncated.ShouldBeFalse(
+            customMessage: "the floor is a guarantee — a fact under it is never cut");
+        brief.Facts[2].Content.ShouldBe(new string('t', 300));
+        brief.Facts[2].Truncated.ShouldBeFalse(
+            customMessage: "at exactly the floor the guarantee still holds");
+        brief.Facts[3].Content.ShouldBe(new string('m', 50));
+        brief.Facts[3].Truncated.ShouldBeTrue(
+            customMessage: "past the floor the cap wins even when the cap is tighter than the floor");
+    }
+
+    [Fact]
+    public async Task Brief_FactsCap_AtTheCapStaysUntouchedAndPastItIsCutToTheCap()
+    {
+        SeedIn(_store, new string('x', 400), kind: MemoryKind.Fact, importance: 1, id: StableId(1));
+        SeedIn(_store, new string('f', 500), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddHours(-1), id: StableId(2));
+
+        var brief = await Service(new MemoryEngineOptions { BriefFactsMaxEntryChars = 400 })
+            .BriefAsync(Query(), CancellationToken.None);
+
+        brief.Facts[0].Content.ShouldBe(new string('x', 400));
+        brief.Facts[0].Truncated.ShouldBeFalse();
+        brief.Facts[1].Content.ShouldBe(new string('f', 400));
+        brief.Facts[1].Truncated.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Brief_DailyFlag_NeverTruncatesAShortNoteEvenUnderATightEntryCap()
     {
         var store = new FakeMemoryStore();
@@ -1827,6 +1902,9 @@ public sealed class BriefServiceTests
 
     private static readonly DateTimeOffset MoscowMondayUtc = new(2026, 11, 9, 7, 0, 0, TimeSpan.Zero);
 
+    // Re-pinned 2026-12-08 on the 077 facts-cap slice: BriefFact now carries Truncated, so the canonical
+    // payload gained a "Truncated": false field per fact item and all four pins moved by that field alone —
+    // no fixture fact reaches the 1200 cap, the pinned contents are byte-identical to the previous pins.
     private static void PayloadMatchesSnapshot(BriefResult brief, string hash)
     {
         brief.Warnings.ShouldBeNull();

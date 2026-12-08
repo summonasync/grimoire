@@ -443,13 +443,20 @@ public sealed class BriefService(
             .SelectMany(group => group.Take(limit))
             .OrderByDescending(pair => pair.Score)
             .ThenBy(pair => pair.Record.Id)
-            .Select(pair => new BriefFact
+            // The entry cap charges the purse with the capped length, so one fat fact can no longer eat
+            // a quarter of the section budget; the walk below reads Content.Length and needs no change.
+            .Select(pair =>
             {
-                Id = pair.Record.Id,
-                Content = pair.Record.Content,
-                Scope = pair.Record.Scope,
-                Score = pair.Score,
-                CreatedAt = pair.Record.CreatedAt,
+                var truncated = Cuts(pair.Record.Content.Length, _options.BriefFactsMaxEntryChars);
+                return new BriefFact
+                {
+                    Id = pair.Record.Id,
+                    Content = truncated ? pair.Record.Content[.._options.BriefFactsMaxEntryChars] : pair.Record.Content,
+                    Scope = pair.Record.Scope,
+                    Score = pair.Score,
+                    CreatedAt = pair.Record.CreatedAt,
+                    Truncated = truncated,
+                };
             })
             .ToArray();
 

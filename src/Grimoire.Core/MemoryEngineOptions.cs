@@ -46,6 +46,8 @@ public sealed record MemoryEngineOptions
 
     public int BriefMaxEntryChars { get; init; } = 400;
 
+    public int BriefFactsMaxEntryChars { get; init; } = 1200;
+
     public int BriefDigestExcerptChars { get; init; } = DefaultBriefDigestExcerptChars;
 
     public int BriefNeverTruncateChars { get; init; } = DefaultBriefNeverTruncateChars;
