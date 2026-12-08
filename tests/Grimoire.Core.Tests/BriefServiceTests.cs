@@ -1389,8 +1389,9 @@ public sealed class BriefServiceTests
 
         SeedPolicy(new string('p', 40));
         SeedPolicy(new string('q', 40));
+        SeedPolicy(new string('s', 5), confidence: 0.9);
 
-        var options = DailyOptions(totalCap: 10) with { BriefDigestMaxTotalChars = 75, PolicyMaxTotalChars = 10 };
+        var options = DailyOptions(totalCap: 10) with { BriefDigestMaxTotalChars = 75, PolicyMaxTotalChars = 4 };
         var brief = await ServiceAt(MoscowMondayUtc, store, options)
             .BriefAsync(Query(daily: true, factsPerScope: 1, journalPerScope: 1, tombstoneLimit: 1),
                 CancellationToken.None);
@@ -1410,7 +1411,9 @@ public sealed class BriefServiceTests
         tombstones.Dropped.Select(line => line.Excerpt).ShouldBe(["retracted mid"]);
 
         // 40 + 13 + 15 spent, the second 15-char journal line no longer fits and the walk dies here:
-        // Journal keeps one line, Daily and Policy stay out of the dictionary entirely
+        // Journal keeps one line, Daily and Policy stay out of the dictionary entirely. The purse dies
+        // holding 7 chars, so the 5-char policy rule at the head of its section would still fit — a
+        // skip-and-continue walk that carries it turns the assertions below red
         var journal = digest[BriefSection.Journal];
         journal.Count.ShouldBe(2);
         journal.Dropped.Select(line => line.Excerpt).ShouldBe([new string('b', 15)]);
