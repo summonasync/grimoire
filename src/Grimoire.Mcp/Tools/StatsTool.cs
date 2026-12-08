@@ -17,8 +17,7 @@ internal sealed class StatsTool(MemoryService memories, IMemoryStore store, Memo
         "means the sweep is overdue and stale journal clusters keep piling up); " +
         "pendingCompaction is the whole-store compaction backlog across all tomes while memory_brief.compactionDue " +
         "scopes the briefed tome; byTome splits active and tombstoned per tome while counts span the whole store. " +
-        "Opt into pendingCompactionByTome when you need the backlog split per tome - it plans every tome's journal " +
-        "and costs extra, so it is skipped by default. Call it after a failed memory call to check reachability, " +
+        "Call it after a failed memory call to check reachability, " +
         "or to size the compaction loop before working candidates. serverVersion names the running build so a client " +
         "can detect server skew without shelling out.";
 

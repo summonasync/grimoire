@@ -520,6 +520,39 @@ public sealed class BriefToolTests
     }
 
     [Fact]
+    public async Task Brief_DigestCaps_TruncateDroppedToThePerSectionLineCapWhileCountStaysTrue()
+    {
+        var engineOptions = new MemoryEngineOptions { BriefMaxTotalChars = 5, BriefDigestMaxLinesPerSection = 2 };
+        await using var session = await McpTestSession.StartAsync(engineOptions: engineOptions);
+        for (var index = 0; index < 6; index++)
+        {
+            await session.Store.UpsertAsync(
+                JournalNote($"the journal note {index} the digest names only in count", BriefClockInstant.AddMinutes(index)),
+                new float[] { 1, 0, 0 }, CancellationToken.None);
+        }
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var payload = result.Payload();
+        payload.GetProperty("journal").GetProperty("state").GetString().ShouldBe("Omitted");
+
+        var journal = payload.GetProperty("omissionDigest").GetProperty("journal");
+        journal.GetProperty("count").GetInt32().ShouldBe(6,
+            customMessage: "count stays the true dropped total the engine saw");
+        var dropped = journal.GetProperty("dropped");
+        dropped.GetArrayLength().ShouldBe(2,
+            customMessage: "the wire carries the capped top, not the whole ledger");
+
+        var newest = dropped[0];
+        newest.GetProperty("excerpt").GetString().ShouldBe("the journal note 5 the digest names only in count");
+        newest.GetProperty("reason").GetString().ShouldBe("SectionBudget");
+        newest.GetProperty("excerptCut").GetBoolean().ShouldBeFalse();
+        newest.GetProperty("memoryId").GetGuid().ShouldNotBe(Guid.Empty);
+        dropped[1].GetProperty("excerpt").GetString().ShouldBe("the journal note 4 the digest names only in count");
+    }
+
+    [Fact]
     public async Task Brief_DigestExcerpt_AtTheNeverTruncateFloorStaysWhole_AboveItIsCutToWidth()
     {
         var engineOptions = new MemoryEngineOptions { BriefMaxTotalChars = 5 };
