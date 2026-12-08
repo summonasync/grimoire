@@ -1347,6 +1347,120 @@ public sealed class BriefServiceTests
     }
 
     [Fact]
+    public async Task Brief_OmissionDigest_JournalTruncatesToTheLineCapAndCountKeepsTheTrueTotal()
+    {
+        var seeded = new List<MemoryRecord>();
+        for (var index = 0; index < 30; index++)
+        {
+            seeded.Add(SeedIn(_store, $"journal tail {index:00}", created: FakeClock.DefaultStart.AddHours(-index),
+                id: StableId(index + 1)));
+        }
+
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        var section = brief.OmissionDigest![BriefSection.Journal];
+        section.Count.ShouldBe(25);
+        section.Dropped.Count.ShouldBe(10);
+        section.Dropped.Select(line => line.MemoryId).ToList()
+            .ShouldBe(seeded.Skip(5).Take(10).Select(record => record.Id).ToList());
+    }
+
+    [Fact]
+    public async Task Brief_OmissionDigest_PurseSpendsInWireOrderAndSectionsAfterExhaustionStayUncarried()
+    {
+        var store = new FakeMemoryStore();
+        SeedIn(store, new string('a', 15), created: FakeClock.DefaultStart, id: StableId(1));
+        SeedIn(store, new string('b', 15), created: FakeClock.DefaultStart.AddHours(-1), id: StableId(2));
+        SeedIn(store, new string('c', 15), created: FakeClock.DefaultStart.AddHours(-2), id: StableId(3));
+        SeedIn(store, new string('f', 20), kind: MemoryKind.Fact, importance: 1, created: FakeClock.DefaultStart,
+            id: StableId(4));
+        SeedIn(store, new string('e', 20), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddDays(-1), id: StableId(5));
+        SeedIn(store, new string('d', 20), kind: MemoryKind.Fact, importance: 1,
+            created: FakeClock.DefaultStart.AddDays(-2), id: StableId(6));
+        SeedIn(store, "buried fresh", kind: MemoryKind.Journal, status: MemoryStatus.Tombstoned,
+            tombstoneReason: "wrong fact", tombstonedAt: FakeClock.DefaultStart, id: StableId(7));
+        SeedIn(store, "buried middle", kind: MemoryKind.Journal, status: MemoryStatus.Tombstoned,
+            tombstoneReason: "retracted mid", tombstonedAt: FakeClock.DefaultStart.AddDays(-1), id: StableId(8));
+        for (var index = 0; index < 2; index++)
+        {
+            SeedDailyNote(store, new string((char)('n' + index), 40), Utc(2026, 11, 9, 3 + index), "medivh", "claude");
+        }
+
+        SeedPolicy(new string('p', 40));
+        SeedPolicy(new string('q', 40));
+
+        var options = DailyOptions(totalCap: 10) with { BriefDigestMaxTotalChars = 75, PolicyMaxTotalChars = 10 };
+        var brief = await ServiceAt(MoscowMondayUtc, store, options)
+            .BriefAsync(Query(daily: true, factsPerScope: 1, journalPerScope: 1, tombstoneLimit: 1),
+                CancellationToken.None);
+
+        brief.DailyMore.ShouldBe(2);
+        brief.Omitted.ShouldBe([BriefSection.Daily, BriefSection.Policy]);
+
+        var digest = brief.OmissionDigest!;
+        digest.Keys.ShouldBe([BriefSection.Facts, BriefSection.Tombstones, BriefSection.Journal]);
+
+        var facts = digest[BriefSection.Facts];
+        facts.Count.ShouldBe(2);
+        facts.Dropped.Select(line => line.Excerpt).ToList().ShouldBe([new string('e', 20), new string('d', 20)]);
+
+        var tombstones = digest[BriefSection.Tombstones];
+        tombstones.Count.ShouldBe(1);
+        tombstones.Dropped.Select(line => line.Excerpt).ShouldBe(["retracted mid"]);
+
+        // 40 + 13 + 15 spent, the second 15-char journal line no longer fits and the walk dies here:
+        // Journal keeps one line, Daily and Policy stay out of the dictionary entirely
+        var journal = digest[BriefSection.Journal];
+        journal.Count.ShouldBe(2);
+        journal.Dropped.Select(line => line.Excerpt).ShouldBe([new string('b', 15)]);
+        digest.ContainsKey(BriefSection.Daily).ShouldBeFalse();
+        digest.ContainsKey(BriefSection.Policy).ShouldBeFalse();
+
+        digest.Values.SelectMany(section => section.Dropped).Sum(line => line.Excerpt.Length)
+            .ShouldBeLessThanOrEqualTo(75);
+    }
+
+    [Fact]
+    public async Task Brief_OmissionDigest_LineAndPurseCapsBindAtTheirDefaults()
+    {
+        var options = new MemoryEngineOptions();
+
+        options.BriefDigestMaxLinesPerSection.ShouldBe(10);
+        options.BriefDigestMaxTotalChars.ShouldBe(2500);
+    }
+
+    [Fact]
+    public async Task Brief_OmissionDigest_FatTomeStaysInsideThePayloadInvariants()
+    {
+        for (var index = 0; index < 120; index++)
+        {
+            SeedIn(_store, $"fat fact {index:00} {new string('f', 48)}", kind: MemoryKind.Fact, importance: 1,
+                created: FakeClock.DefaultStart.AddHours(-index), id: StableId(index + 1));
+            SeedIn(_store, $"fat journal {index:00} {new string('j', 48)}",
+                created: FakeClock.DefaultStart.AddHours(-index), id: StableId(index + 121));
+        }
+
+        var options = new MemoryEngineOptions();
+        var brief = await Service().BriefAsync(Query(), CancellationToken.None);
+
+        var digest = brief.OmissionDigest!;
+        digest.Values.SelectMany(section => section.Dropped).Sum(line => line.Excerpt.Length)
+            .ShouldBeLessThanOrEqualTo(options.BriefDigestMaxTotalChars);
+        digest.Values.Select(section => section.Dropped.Count)
+            .ShouldAllBe(count => count <= options.BriefDigestMaxLinesPerSection);
+        digest.Values.Sum(section => section.Dropped.Count)
+            .ShouldBeLessThanOrEqualTo(options.BriefDigestMaxLinesPerSection * 5);
+        brief.Facts.Select(fact => fact.Content.Length).Sum()
+            .ShouldBeLessThanOrEqualTo(options.BriefMaxTotalChars);
+        brief.Journal.Select(entry => entry.Content.Length).Sum()
+            .ShouldBeLessThanOrEqualTo(options.BriefMaxTotalChars);
+        (brief.Facts.Select(fact => fact.Content.Length).Sum()
+            + brief.Journal.Select(entry => entry.Content.Length).Sum())
+            .ShouldBeLessThanOrEqualTo(options.BriefMaxTotalChars);
+    }
+
+    [Fact]
     public async Task Brief_JournalCap_NeverTruncatesAShortRecordEvenUnderATightCap()
     {
         var shortNote = new string('n', 120);

@@ -50,6 +50,10 @@ public sealed record MemoryEngineOptions
 
     public int BriefNeverTruncateChars { get; init; } = DefaultBriefNeverTruncateChars;
 
+    public int BriefDigestMaxLinesPerSection { get; init; } = 10;
+
+    public int BriefDigestMaxTotalChars { get; init; } = 2500;
+
     public string DailyTag { get; init; } = "daily-notes";
 
     public int DailyLookbackDays { get; init; } = 7;
