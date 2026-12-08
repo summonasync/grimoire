@@ -693,6 +693,21 @@ public sealed class BriefToolTests
         return saved.Id;
     }
 
+    [Fact]
+    public async Task Brief_FactsCap_CappedFactItemCarriesTruncatedOnTheWire()
+    {
+        var engineOptions = new MemoryEngineOptions { BriefFactsMaxEntryChars = 400 };
+        await using var session = await McpTestSession.StartAsync(engineOptions: engineOptions);
+        await RememberFactAsync(session, new string('f', 500));
+
+        var result = await session.Client.CallToolAsync("memory_brief", new Dictionary<string, object?>());
+
+        result.ShouldSucceed();
+        var fact = result.Payload().GetProperty("facts").GetProperty("items")[0];
+        fact.GetProperty("content").GetString()!.Length.ShouldBe(400);
+        fact.GetProperty("truncated").GetBoolean().ShouldBeTrue();
+    }
+
     private static async Task<Guid> RememberFactAsync(McpTestSession session, string content)
     {
         var result = await session.Client.CallToolAsync("memory_remember", new Dictionary<string, object?>
