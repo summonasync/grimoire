@@ -99,7 +99,7 @@ grimoire brief --daily    # the same day folded into the startup brief
 | [docs/troubleshooting.md](docs/troubleshooting.md) | missing model, dead stores, port fights, SPA skew |
 | [docs/platform-support.md](docs/platform-support.md) | what runs where — honestly |
 
-System shape and decisions live in `CONTEXT.md`, `STRUCTURE.md` and
+System shape and decisions live in `docs/how-it-works.md`, `STRUCTURE.md` and
 `TECHNICAL-SOLUTIONS.md` (ADRs); work tracking lives on the Overmind board.
 
 ## MCP tools

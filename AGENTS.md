@@ -1,7 +1,7 @@
 # AGENTS — Grimoire
 
-Project-level rules for AI coding agents. System shape: `CONTEXT.md`. Conventions and repo
-layout: `STRUCTURE.md`. Decision history: `TECHNICAL-SOLUTIONS.md`. Work tracking: the
+Project-level rules for AI coding agents. System shape: `docs/how-it-works.md`. Conventions
+and repo layout: `STRUCTURE.md`. Decision history: `TECHNICAL-SOLUTIONS.md`. Work tracking: the
 Overmind board (MCP) + `BACKLOG/` (read-only materialized mirror). Read them before
 changing anything — this file is the entry point, not a replacement.
 
@@ -16,7 +16,7 @@ server + SPA (`grimoire serve`), management CLI. Stores: Qdrant for memories, em
 SQLite for the knowledge face (`kn_*` tools, `grimoire knowledge` verbs). Embeddings:
 Ollama behind a pluggable port. Memory is partitioned into tomes (ADR-007) —
 persona-isolated containers keyed by the writer's actor alias; `memory_scry` is the one
-deliberate cross-tome read. Full topology: `CONTEXT.md`.
+deliberate cross-tome read. Full topology: `docs/how-it-works.md`.
 
 Current state: landed and acceptance-verified — the MVP, honest writes, startup brief,
 corrections (restore/chains), the teaching contract, ops trust, the Tome/Scry tenant model
@@ -78,7 +78,7 @@ ONLY through the Overmind MCP tools.
 
 ## References
 
-- `CONTEXT.md` — system shape: three faces, memory model (scope × kind), standing rules
+- `docs/how-it-works.md` — system shape: three faces, memory model (scope × kind), standing rules
 - `STRUCTURE.md` — repository layout, dependency direction, code conventions
 - `TECHNICAL-SOLUTIONS.md` — ADR-001..007 (decision history incl. ADR-006 naming, ADR-007
   Tome/Scry tenant model — decided under the working title "Books & Universe")

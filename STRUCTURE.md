@@ -33,7 +33,8 @@ Grimoire.sln
 │   └── docker-compose.yml         qdrant + ollama for local run.
 ├── audits/                        Skill-produced reports (audit-*, review-*, naming-*).
 ├── BACKLOG/                       Read-only Overmind mirror — never hand-edit.
-├── CONTEXT.md                     System shape (this repo's architecture overview).
+├── CONTEXT.md                     RETIRED 2026-12-21 — tombstone stub; system shape
+│                                  lives in docs/how-it-works.md. Do not grow it back.
 ├── STRUCTURE.md                   This file.
 ├── TECHNICAL-SOLUTIONS.md         ADRs.
 └── AGENTS.md                      Agent entry point.
