@@ -26,14 +26,17 @@ internal static class ConfigFile
 
     public static void Write(string path, string text)
     {
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path));
+        var full = Path.IsPathFullyQualified(path)
+            ? path
+            : Path.Combine(StableCurrentDirectory.Resolve() ?? "/", path);
+        var directory = Path.GetDirectoryName(full);
         if (string.IsNullOrEmpty(directory))
         {
-            directory = Directory.GetCurrentDirectory();
+            directory = "/";
         }
 
         Directory.CreateDirectory(directory);
-        File.WriteAllText(path, text);
+        File.WriteAllText(full, text);
     }
 
     public static (string? Text, bool Existed) Read(string path) =>

@@ -1,3 +1,4 @@
+using Grimoire.Core;
 using Grimoire.Infrastructure.Configuration;
 
 namespace Grimoire.Cli;
@@ -22,7 +23,7 @@ internal sealed class CliEnvironment
 
     public IServiceProvider? Services { get; init; }
 
-    public string WorkingDirectory { get; init; } = Environment.CurrentDirectory;
+    public string WorkingDirectory { get; init; } = StableCurrentDirectory.Resolve() ?? "/";
 
     public string? Variable(string name) =>
         Variables is null ? Environment.GetEnvironmentVariable(name) : Variables.TryGetValue(name, out var value) ? value : null;
