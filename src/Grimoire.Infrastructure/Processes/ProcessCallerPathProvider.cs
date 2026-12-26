@@ -4,5 +4,5 @@ namespace Grimoire.Infrastructure.Processes;
 
 public sealed class ProcessCallerPathProvider : ICallerPathProvider
 {
-    public string Path => Environment.CurrentDirectory;
+    public string Path => StableCurrentDirectory.Resolve() ?? string.Empty;
 }

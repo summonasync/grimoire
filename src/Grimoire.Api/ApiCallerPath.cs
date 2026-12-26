@@ -4,5 +4,5 @@ namespace Grimoire.Api;
 
 internal sealed class ApiCallerPath : ICallerPathProvider
 {
-    public string Path => Environment.CurrentDirectory;
+    public string Path => StableCurrentDirectory.Resolve() ?? string.Empty;
 }

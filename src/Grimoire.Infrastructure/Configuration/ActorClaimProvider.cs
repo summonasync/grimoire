@@ -8,7 +8,7 @@ public sealed class ActorClaimProvider(string? startDirectory = null) : IActorCl
 
     public Task<ActorClaim?> ReadAsync(CancellationToken cancellationToken)
     {
-        foreach (var directory in Chain(Path.GetFullPath(startDirectory ?? Environment.CurrentDirectory)))
+        foreach (var directory in Chain(Path.GetFullPath(startDirectory ?? StableCurrentDirectory.Resolve() ?? "/")))
         {
             cancellationToken.ThrowIfCancellationRequested();
 

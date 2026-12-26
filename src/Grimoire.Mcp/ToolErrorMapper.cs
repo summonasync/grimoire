@@ -44,6 +44,9 @@ internal static class ToolErrorMapper
         System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException or TaskCanceledException => new ToolError(
             ToolErrorCodes.UpstreamUnavailable,
             "An upstream service (embedding provider or vector store) is unreachable. Nothing was written by this call; retry when the service is back. " + FirstLine(exception.Message)),
+        System.IO.FileNotFoundException or System.IO.DirectoryNotFoundException => new ToolError(
+            ToolErrorCodes.InternalError,
+            "A file or directory the process expected is missing — often the working directory was deleted under this session. " + FirstLine(exception.Message)),
         _ => new ToolError(
             ToolErrorCodes.InternalError,
             "Unexpected internal failure. " + FirstLine(exception.Message)),
